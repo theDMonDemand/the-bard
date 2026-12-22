@@ -18,9 +18,10 @@ Hooks.once("init", () => {
   Hooks.on("renderChatLog", (app, html) => {
     if (!game.settings.get(MODULE_ID, ENABLE_BARDS_TALE_SETTING)) return;
 
-    const chatLog = html.querySelector(".chat-log");
-    if (!chatLog) {
-      console.warn("The Bard | Could not find the Foundry chat log; Bard's Tale tab was not added.");
+    const chatLog = html.querySelector(".chat-scroll > .chat-log");
+    const chatScroll = chatLog?.parentElement;
+    if (!chatLog || !chatScroll?.classList.contains("chat-scroll")) {
+      console.warn("The Bard | Could not find the Foundry chat scroll area; Bard's Tale tab was not added.");
       return;
     }
 
@@ -46,7 +47,7 @@ Hooks.once("init", () => {
     bardTab.textContent = "Bard's Tale";
 
     nav.append(chatTab, bardTab);
-    chatLog.before(nav);
+    chatScroll.before(nav);
 
     const panel = document.createElement("section");
     panel.classList.add("the-bard-tale-panel");
@@ -65,12 +66,12 @@ Hooks.once("init", () => {
       panel.append(testButton);
     }
 
-    chatLog.after(panel);
+    chatScroll.after(panel);
 
-    const originalChatDisplay = chatLog.style.display;
+    const originalChatDisplay = chatScroll.style.display;
     const selectTab = (tabName) => {
       activeTabs.set(app, tabName);
-      chatLog.style.display = tabName === "chat" ? originalChatDisplay : "none";
+      chatScroll.style.display = tabName === "chat" ? originalChatDisplay : "none";
       panel.style.display = tabName === "bards-tale" ? "" : "none";
 
       for (const tab of nav.querySelectorAll("button[data-tab]")) {
@@ -88,7 +89,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.2.0 loaded successfully.");
+  console.log("The Bard v0.2.1 loaded successfully.");
 });
 
 function addTestMessage(panel) {
