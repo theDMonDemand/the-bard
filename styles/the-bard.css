@@ -2,7 +2,9 @@
   flex: 0 0 auto;
   margin: 0;
   line-height: normal;
+  background-color: #0b0a13;
   width: var(--sidebar-width);
+  pointer-events: all;
 }
 
 .the-bard-tabs .item {
