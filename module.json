@@ -2,7 +2,7 @@
   "id": "the-bard",
   "title": "The Bard",
   "description": "A narrative chronicler for Foundry VTT that will eventually transform gameplay events into storytelling.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "authors": [
     {
       "name": "The DM on Demand"
@@ -15,6 +15,9 @@
   "esmodules": [
     "scripts/the-bard.js"
   ],
+  "styles": [
+    "styles/the-bard.css"
+  ],
   "relationships": {
     "systems": [
       {
@@ -25,5 +28,5 @@
   },
   "url": "https://github.com/theDMonDemand/the-bard",
   "manifest": "https://raw.githubusercontent.com/theDMonDemand/the-bard/main/module.json",
-  "download": "https://github.com/theDMonDemand/the-bard/releases/download/v0.1.1/the-bard.zip"
+  "download": "https://github.com/theDMonDemand/the-bard/releases/download/v0.2.0/the-bard.zip"
 }

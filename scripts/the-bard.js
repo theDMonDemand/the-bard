@@ -1,3 +1,101 @@
+const MODULE_ID = "the-bard";
+const ENABLE_BARDS_TALE_SETTING = "enableBardsTaleTab";
+
+const activeTabs = new WeakMap();
+let testMessagePosted = false;
+
 Hooks.once("init", () => {
-  console.log("The Bard v0.1.1 loaded successfully.");
+  game.settings.register(MODULE_ID, ENABLE_BARDS_TALE_SETTING, {
+    name: "Enable Bard's Tale Tab",
+    hint: "Show the Bard's Tale tab in the chat sidebar. Changing this setting requires a reload.",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    requiresReload: true
+  });
+
+  Hooks.on("renderChatLog", (app, html) => {
+    if (!game.settings.get(MODULE_ID, ENABLE_BARDS_TALE_SETTING)) return;
+
+    const chatLog = html.querySelector(".chat-log");
+    if (!chatLog) {
+      console.warn("The Bard | Could not find the Foundry chat log; Bard's Tale tab was not added.");
+      return;
+    }
+
+    html.querySelector(".the-bard-tabs")?.remove();
+    html.querySelector(".the-bard-tale-panel")?.remove();
+
+    const nav = document.createElement("nav");
+    nav.classList.add("tabs", "the-bard-tabs");
+    nav.setAttribute("role", "tablist");
+
+    const chatTab = document.createElement("button");
+    chatTab.type = "button";
+    chatTab.classList.add("item");
+    chatTab.dataset.tab = "chat";
+    chatTab.setAttribute("role", "tab");
+    chatTab.textContent = "Chat";
+
+    const bardTab = document.createElement("button");
+    bardTab.type = "button";
+    bardTab.classList.add("item");
+    bardTab.dataset.tab = "bards-tale";
+    bardTab.setAttribute("role", "tab");
+    bardTab.textContent = "Bard's Tale";
+
+    nav.append(chatTab, bardTab);
+    chatLog.before(nav);
+
+    const panel = document.createElement("section");
+    panel.classList.add("the-bard-tale-panel");
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-label", "Bard's Tale");
+
+    if (game.user.isGM) {
+      const testButton = document.createElement("button");
+      testButton.type = "button";
+      testButton.classList.add("the-bard-test-button");
+      testButton.textContent = "Post Test Message";
+      testButton.addEventListener("click", () => {
+        testMessagePosted = true;
+        addTestMessage(panel);
+      });
+      panel.append(testButton);
+    }
+
+    chatLog.after(panel);
+
+    const originalChatDisplay = chatLog.style.display;
+    const selectTab = (tabName) => {
+      activeTabs.set(app, tabName);
+      chatLog.style.display = tabName === "chat" ? originalChatDisplay : "none";
+      panel.style.display = tabName === "bards-tale" ? "" : "none";
+
+      for (const tab of nav.querySelectorAll("button[data-tab]")) {
+        const isActive = tab.dataset.tab === tabName;
+        tab.classList.toggle("active", isActive);
+        tab.setAttribute("aria-selected", String(isActive));
+        tab.tabIndex = isActive ? 0 : -1;
+      }
+    };
+
+    chatTab.addEventListener("click", () => selectTab("chat"));
+    bardTab.addEventListener("click", () => selectTab("bards-tale"));
+
+    if (testMessagePosted) addTestMessage(panel);
+    selectTab(activeTabs.get(app) ?? "chat");
+  });
+
+  console.log("The Bard v0.2.0 loaded successfully.");
 });
+
+function addTestMessage(panel) {
+  if (panel.querySelector(".the-bard-test-message")) return;
+
+  const message = document.createElement("p");
+  message.classList.add("the-bard-test-message");
+  message.textContent = "And so the adventure begins...";
+  panel.append(message);
+}
