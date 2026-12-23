@@ -2,13 +2,15 @@
 
 A narrative chronicler for Foundry VTT that will eventually transform gameplay events into storytelling.
 
-## v0.3.1
+## v0.3.2 visual prototypes
 
-The Bard adds a **Bard's Tale** tab beside Chat in Foundry VTT v14. A GM can use **Post Test Message** to display a sample entry in that tab only. The message is kept in client memory for the current page session so it remains visible across chat rerenders; it is not a ChatMessage and is not saved to the world.
+The GM can preview three visual treatments for Bard's Tale cards using the **A · Classic Scroll**, **B · Illuminated Chronicle**, and **C · Adventurer's Journal** buttons. Each style shows the same three sample entries so their readability and spacing can be compared in Foundry's narrow chat sidebar. These are CSS-only styles and use no external image assets.
 
-The chat tabs and test button explicitly accept pointer events to work correctly in the Foundry sidebar. The tab remains an experimental extension of Foundry's rendered chat DOM because Foundry v14 does not provide a documented API for registering nested chat tabs. Damage Log should be disabled while testing because both modules manipulate the chat tab interface.
+The **Post Test Message** button remains separate and adds one sample sentence to Bard's Tale only. It is not a Foundry chat message and is retained for the current page session when chat rerenders. The previews do not automate narration or track combat.
 
-The GM-configurable **Enable Bard's Tale Tab** setting is under **Game Settings → Configure Settings → The Bard**. It is enabled by default. Foundry prompts for a reload when the setting changes.
+The tab remains an experimental extension of Foundry's rendered chat DOM. Damage Log should be disabled while testing because both modules manipulate the chat tab interface.
+
+The GM-configurable **Enable Bard's Tale Tab** setting remains under **Game Settings → Configure Settings → The Bard**. It is enabled by default and Foundry prompts for a reload when changed.
 
 ## Install in Foundry
 
