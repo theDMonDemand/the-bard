@@ -22,31 +22,19 @@
   padding: 0.5rem;
 }
 
-.the-bard-preview-controls {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.35rem;
-  margin-bottom: 0.65rem;
-}
-
-.the-bard-style-button,
 .the-bard-test-button {
   width: 100%;
   pointer-events: all;
 }
 
-.the-bard-style-button[aria-pressed="true"] {
-  outline: 2px solid var(--color-border-highlight, #ff6400);
-  outline-offset: 1px;
-}
-
-.the-bard-preview {
-  --bard-paper: #f0dfb8;
-  --bard-ink: #302719;
-  --bard-edge: #b69a67;
+.the-bard-tale-panel--scroll,
+.the-bard-tale-panel--illuminated,
+.the-bard-tale-panel--journal,
+.the-bard-tale-panel--royal,
+.the-bard-tale-panel--grimoire,
+.the-bard-tale-panel--ledger {
   display: grid;
   gap: 0.65rem;
-  color: var(--bard-ink);
 }
 
 .the-bard-card {
@@ -74,13 +62,13 @@
   overflow-wrap: anywhere;
 }
 
-.the-bard-preview--scroll {
+.the-bard-tale-panel--scroll {
   --bard-paper: #f1e2c3;
   --bard-ink: #382d20;
   --bard-edge: #b69a67;
 }
 
-.the-bard-preview--scroll .the-bard-card {
+.the-bard-tale-panel--scroll .the-bard-card {
   background:
     radial-gradient(ellipse at 0% 50%, rgb(119 79 31 / 14%), transparent 34%),
     radial-gradient(ellipse at 100% 50%, rgb(119 79 31 / 12%), transparent 34%),
@@ -90,18 +78,18 @@
   font-family: Georgia, "Times New Roman", serif;
 }
 
-.the-bard-preview--scroll .the-bard-card h3 {
+.the-bard-tale-panel--scroll .the-bard-card h3 {
   font-variant: small-caps;
   letter-spacing: 0.025em;
 }
 
-.the-bard-preview--illuminated {
+.the-bard-tale-panel--illuminated {
   --bard-paper: #f5e8c9;
   --bard-ink: #34291e;
   --bard-edge: #a9863f;
 }
 
-.the-bard-preview--illuminated .the-bard-card {
+.the-bard-tale-panel--illuminated .the-bard-card {
   position: relative;
   border: 3px double #b29351;
   outline: 1px solid rgb(139 101 40 / 42%);
@@ -111,7 +99,7 @@
   font-family: Georgia, "Times New Roman", serif;
 }
 
-.the-bard-preview--illuminated .the-bard-card h3 {
+.the-bard-tale-panel--illuminated .the-bard-card h3 {
   padding-bottom: 0.35rem;
   border-bottom: 1px solid #b29351;
   color: #715326;
@@ -119,12 +107,12 @@
   font-variant: small-caps;
 }
 
-.the-bard-preview--illuminated .the-bard-card h3::before {
+.the-bard-tale-panel--illuminated .the-bard-card h3::before {
   content: "✦ ";
   color: #a47b2d;
 }
 
-.the-bard-preview--journal {
+.the-bard-tale-panel--journal {
   --bard-paper: #e8ddc4;
   --bard-ink: #332b22;
   --bard-edge: #524434;
@@ -134,7 +122,7 @@
   border-radius: 0.35rem;
 }
 
-.the-bard-preview--journal .the-bard-card {
+.the-bard-tale-panel--journal .the-bard-card {
   background:
     repeating-linear-gradient(0deg, rgb(105 76 41 / 4%) 0 1px, transparent 1px 5px),
     linear-gradient(110deg, #e1d4b8, #f2e8d1 20%, #e9dec6 80%, #d9c9a9);
@@ -143,8 +131,67 @@
   font-family: Georgia, "Times New Roman", serif;
 }
 
-.the-bard-preview--journal .the-bard-card h3 {
+.the-bard-tale-panel--journal .the-bard-card h3 {
   color: #57432e;
+  font-weight: 700;
+}
+
+.the-bard-tale-panel--royal {
+  --bard-paper: #f4ecd9;
+  --bard-ink: #38272b;
+  --bard-edge: #9c7d4d;
+  background: linear-gradient(145deg, #f6efdf, #eadfc9);
+}
+
+.the-bard-tale-panel--royal .the-bard-card {
+  border: 1px solid #a68b56;
+  box-shadow: inset 0 0 0 2px rgb(166 139 86 / 12%), 0 2px 6px rgb(0 0 0 / 18%);
+}
+
+.the-bard-tale-panel--royal .the-bard-card h3 {
+  color: #6b2738;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid #c1a873;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.the-bard-tale-panel--grimoire {
+  --bard-paper: #302b3a;
+  --bard-ink: #f0e8d7;
+  --bard-edge: #77628f;
+  background: linear-gradient(145deg, #211e28, #30283a 70%, #211e28);
+}
+
+.the-bard-tale-panel--grimoire .the-bard-card {
+  background: linear-gradient(135deg, #393342, #2e2938);
+  border-color: #77628f;
+  box-shadow: inset 0 0 12px rgb(153 115 189 / 10%), 0 2px 6px rgb(0 0 0 / 35%);
+}
+
+.the-bard-tale-panel--grimoire .the-bard-card h3 {
+  color: #e0c9f1;
+  font-family: Georgia, "Times New Roman", serif;
+  font-variant: small-caps;
+}
+
+.the-bard-tale-panel--ledger {
+  --bard-paper: #e8d2a9;
+  --bard-ink: #382719;
+  --bard-edge: #89633b;
+  background: linear-gradient(145deg, #a77748, #805a37 72%, #6d4c32);
+}
+
+.the-bard-tale-panel--ledger .the-bard-card {
+  background:
+    repeating-linear-gradient(0deg, rgb(91 58 29 / 5%) 0 1px, transparent 1px 4px),
+    linear-gradient(110deg, #e1c99b, #f0dfb8 24%, #e8d2a9 78%, #d7bd8e);
+  border-color: #a27a4d;
+  box-shadow: inset 0 0 10px rgb(92 58 28 / 12%), 0 2px 5px rgb(0 0 0 / 30%);
+}
+
+.the-bard-tale-panel--ledger .the-bard-card h3 {
+  color: #593c24;
+  font-family: Georgia, "Times New Roman", serif;
   font-weight: 700;
 }
 
