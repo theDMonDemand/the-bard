@@ -177,7 +177,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.5.0 loaded successfully.");
+  console.log("The Bard v0.5.1 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -329,11 +329,20 @@ async function exportCurrentTale() {
       : typeof entry.content !== "string"))) {
       throw new Error("A saved narration entry has invalid content.");
     }
-    const date = new Date().toISOString();
+    const now = new Date();
+    const date = now.toISOString();
+    const exportDate = new Intl.DateTimeFormat(undefined, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short"
+    }).format(now);
     const sections = entries.map((entry) => entry.kind === "chapter"
       ? `## ${escapeMarkdown(entry.name)}\n\n*${entry.type}*`
       : narrationToMarkdown(entry.content));
-    const markdown = [`# The Bard's Tale`, `Exported: ${date}`, ...sections].join("\n\n---\n\n") + "\n";
+    const markdown = [`# The Bard's Tale`, `Exported: ${exportDate}`, ...sections].join("\n\n---\n\n") + "\n";
     foundry.utils.saveDataToFile(markdown, "text/markdown;charset=utf-8", `the-bards-tale-${date.slice(0, 10)}.md`);
   } catch (error) {
     console.error("The Bard | Failed to export the current Tale.", error);

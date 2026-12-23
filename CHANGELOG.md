@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- Restore pointer interaction with the Bard's Tale tab context menu.
+- Display the Markdown export timestamp in the user's local timezone.
+
 ## 0.5.0
 
 - Add manually managed chapters with separately saved narration entries and GM editing.
