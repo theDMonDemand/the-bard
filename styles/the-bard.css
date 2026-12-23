@@ -22,9 +22,13 @@
   padding: 0.5rem;
 }
 
-.the-bard-entries {
-  display: grid;
-  gap: 0.65rem;
+.the-bard-tale-panel {
+  align-content: start;
+}
+
+.the-bard-appearance-preview {
+  margin: 0.5rem 0;
+  padding: 0.5rem;
 }
 
 .the-bard-tale-panel--scroll,
@@ -38,6 +42,7 @@
 }
 
 .the-bard-card {
+  position: relative;
   box-sizing: border-box;
   min-width: 0;
   padding: 0.75rem;
@@ -48,6 +53,7 @@
   border: 1px solid var(--bard-edge);
   border-radius: 0.2rem;
   box-shadow: 0 2px 6px rgb(0 0 0 / 18%);
+  pointer-events: all;
 }
 
 .the-bard-card h1,
@@ -202,4 +208,17 @@
 
 .the-bard-narration-content > :first-child {
   margin-top: 0;
+}
+
+.the-bard-narration-content > * + * {
+  margin-top: 0.65rem;
+}
+
+.the-bard-delete-menu {
+  position: absolute;
+  z-index: 1;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: auto;
+  pointer-events: all;
 }

@@ -4,21 +4,8 @@ const MESSAGE_APPEARANCE_SETTING = "messageAppearance";
 const NARRATION_ENTRIES_SETTING = "narrationEntries";
 const STYLE_IDS = ["scroll", "illuminated", "journal", "royal", "grimoire", "ledger"];
 const activeTabs = new WeakMap();
+const previewListeners = new WeakMap();
 let narrationSaveQueue = Promise.resolve();
-const NARRATION_SAMPLES = [
-  {
-    title: "A Road Through the Pines",
-    text: "The old road wound beneath towering pines, where the afternoon light broke into silver threads. Beyond the next hill, a bell rang once—and fell silent."
-  },
-  {
-    title: "A Door Left Ajar",
-    text: "The inn was warm, the stew was hot, and every traveler had a different account of the storm. At the end of the bar, an empty chair rocked gently on its own."
-  },
-  {
-    title: "The First Footprint",
-    text: "At dawn, the party found a line of fresh footprints crossing the frost. They came from the dark mouth of the cave and stopped at the edge of the campfire's ash."
-  }
-];
 
 Hooks.once("init", () => {
   game.settings.register(MODULE_ID, ENABLE_BARDS_TALE_SETTING, {
@@ -69,6 +56,28 @@ Hooks.once("init", () => {
     return false;
   });
 
+  Hooks.on("renderSettingsConfig", (app, html) => {
+    const root = app.element ?? html;
+    const select = root.querySelector(`select[name="${MODULE_ID}.${MESSAGE_APPEARANCE_SETTING}"]`);
+    const group = select?.closest(".form-group");
+    if (!group) return;
+
+    group.parentElement.querySelector(".the-bard-appearance-preview")?.remove();
+    const previousListener = previewListeners.get(select);
+    if (previousListener) select.removeEventListener("change", previousListener);
+
+    const preview = document.createElement("section");
+    preview.classList.add("the-bard-appearance-preview");
+    preview.setAttribute("aria-label", "Message appearance preview");
+    preview.append(createNarrationCard("### A Bard's Tale\n\nAnd so the **adventure** begins..."));
+    group.after(preview);
+
+    const updatePreview = () => setAppearance(preview, select.value);
+    previewListeners.set(select, updatePreview);
+    select.addEventListener("change", updatePreview);
+    updatePreview();
+  });
+
   Hooks.on("renderChatLog", (app, html) => {
     if (!game.settings.get(MODULE_ID, ENABLE_BARDS_TALE_SETTING)) return;
 
@@ -109,23 +118,6 @@ Hooks.once("init", () => {
     panel.setAttribute("role", "tabpanel");
     panel.setAttribute("aria-label", "Bard's Tale");
 
-    const entries = document.createElement("div");
-    entries.classList.add("the-bard-entries");
-    panel.append(entries);
-
-    for (const sample of NARRATION_SAMPLES) {
-      const card = document.createElement("article");
-      card.classList.add("the-bard-card");
-
-      const heading = document.createElement("h3");
-      heading.textContent = sample.title;
-
-      const text = document.createElement("p");
-      text.textContent = sample.text;
-      card.append(heading, text);
-      panel.append(card);
-    }
-
     chatScroll.after(panel);
     renderNarrationEntries(getNarrationEntries());
 
@@ -149,7 +141,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.4.0 loaded successfully.");
+  console.log("The Bard v0.4.1 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -158,45 +150,113 @@ function getMessageAppearance() {
 }
 
 function applyMessageAppearance(style) {
-  const selectedStyle = STYLE_IDS.includes(style) ? style : "journal";
   for (const panel of document.querySelectorAll(".the-bard-tale-panel")) {
-    panel.classList.remove(...STYLE_IDS.map((id) => `the-bard-tale-panel--${id}`));
-    panel.classList.add(`the-bard-tale-panel--${selectedStyle}`);
+    setAppearance(panel, style);
   }
+}
+
+function setAppearance(element, style) {
+  const selectedStyle = STYLE_IDS.includes(style) ? style : "journal";
+  element.classList.remove(...STYLE_IDS.map((id) => `the-bard-tale-panel--${id}`));
+  element.classList.add(`the-bard-tale-panel--${selectedStyle}`);
 }
 
 function getNarrationEntries() {
   const entries = game.settings.get(MODULE_ID, NARRATION_ENTRIES_SETTING);
-  return Array.isArray(entries)
-    ? entries.filter((entry) => entry && typeof entry.content === "string")
-    : [];
+  if (!Array.isArray(entries)) throw new Error("The Bard's saved narration is not an array.");
+  return entries;
 }
 
 function queueNarration(content) {
+  queueNarrationChange((entries) => [...entries, { content }]);
+}
+
+function queueNarrationChange(change) {
   narrationSaveQueue = narrationSaveQueue
     .then(async () => {
       const entries = getNarrationEntries();
-      const entry = { content };
-      await game.settings.set(MODULE_ID, NARRATION_ENTRIES_SETTING, [...entries, entry]);
+      const updatedEntries = change(entries);
+      if (!updatedEntries) return;
+      await game.settings.set(MODULE_ID, NARRATION_ENTRIES_SETTING, updatedEntries);
       renderNarrationEntries(getNarrationEntries());
     })
     .catch((error) => {
-      console.error("The Bard | Failed to save Bard's Tale narration.", error);
-      ui.notifications.error("The Bard could not save this narration. See the console for details.");
+      console.error("The Bard | Failed to save changes to Bard's Tale.", error);
+      ui.notifications.error("The Bard could not save changes to Bard's Tale. See the console for details.");
     });
 }
 
 function renderNarrationEntries(entries) {
-  for (const container of document.querySelectorAll(".the-bard-entries")) {
-    container.replaceChildren();
-    for (const entry of Array.isArray(entries) ? entries : []) {
-      if (!entry || typeof entry.content !== "string") continue;
-      const card = document.createElement("article");
-      card.classList.add("the-bard-card", "the-bard-narration-card");
-      card.append(createMarkdownContent(entry.content));
-      container.append(card);
-    }
+  if (!Array.isArray(entries)) {
+    console.error("The Bard | Saved narration is not an array.");
+    ui.notifications.error("The Bard could not display saved narration.");
+    return;
   }
+  const snapshot = JSON.stringify(entries);
+  for (const panel of document.querySelectorAll(".the-bard-tale-panel")) {
+    panel.replaceChildren();
+    entries.forEach((entry, index) => {
+      if (!entry || typeof entry.content !== "string") return;
+      const card = createNarrationCard(entry.content);
+      if (game.user.isGM) {
+        card.addEventListener("contextmenu", (event) => {
+          if (!game.user.isGM) return;
+          event.preventDefault();
+          event.stopPropagation();
+          showDeleteMenu(card, index, snapshot);
+        });
+      }
+      panel.append(card);
+    });
+  }
+}
+
+function createNarrationCard(content) {
+  const card = document.createElement("article");
+  card.classList.add("the-bard-card");
+  card.append(createMarkdownContent(content));
+  return card;
+}
+
+function showDeleteMenu(card, index, snapshot) {
+  const previous = document.querySelector(".the-bard-delete-menu");
+  previous?.blur();
+  previous?.remove();
+  const button = document.createElement("button");
+  button.type = "button";
+  button.classList.add("the-bard-delete-menu");
+  button.textContent = "Delete";
+  card.append(button);
+  button.addEventListener("blur", () => button.remove());
+  button.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") button.blur();
+  });
+  button.addEventListener("click", async () => {
+    button.blur();
+    if (!game.user.isGM) return;
+    let confirmed;
+    try {
+      confirmed = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "Delete Bard's Tale entry?" },
+        content: "<p>Permanently delete this Bard's Tale entry?</p>",
+        rejectClose: false,
+        modal: true
+      });
+    } catch (error) {
+      console.error("The Bard | Could not open the delete confirmation.", error);
+      ui.notifications.error("The Bard could not open the delete confirmation. See the console for details.");
+      return;
+    }
+    if (confirmed !== true || !game.user.isGM) return;
+    queueNarrationChange((entries) => {
+      if (JSON.stringify(entries) !== snapshot) {
+        ui.notifications.warn("Bard's Tale changed. Please select the entry again before deleting it.");
+        return null;
+      }
+      return entries.filter((_, entryIndex) => entryIndex !== index);
+    });
+  });
+  button.focus();
 }
 
 function createMarkdownContent(markdown) {
