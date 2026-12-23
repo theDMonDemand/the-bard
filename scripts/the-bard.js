@@ -1,6 +1,7 @@
 const MODULE_ID = "the-bard";
 const ENABLE_BARDS_TALE_SETTING = "enableBardsTaleTab";
-
+const MESSAGE_APPEARANCE_SETTING = "messageAppearance";
+const STYLE_IDS = ["scroll", "illuminated", "journal", "royal", "grimoire", "ledger"];
 const activeTabs = new WeakMap();
 const NARRATION_SAMPLES = [
   {
@@ -16,13 +17,7 @@ const NARRATION_SAMPLES = [
     text: "At dawn, the party found a line of fresh footprints crossing the frost. They came from the dark mouth of the cave and stopped at the edge of the campfire's ash."
   }
 ];
-const VISUAL_STYLES = [
-  { id: "scroll", label: "A · Classic Scroll" },
-  { id: "illuminated", label: "B · Illuminated Chronicle" },
-  { id: "journal", label: "C · Adventurer's Journal" }
-];
 
-let selectedStyle = "scroll";
 let testMessagePosted = false;
 
 Hooks.once("init", () => {
@@ -34,6 +29,24 @@ Hooks.once("init", () => {
     type: Boolean,
     default: true,
     requiresReload: true
+  });
+
+  game.settings.register(MODULE_ID, MESSAGE_APPEARANCE_SETTING, {
+    name: "Message Appearance",
+    hint: "Choose the visual style used for Bard's Tale messages.",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      scroll: "A. Classic Scroll",
+      illuminated: "B. Illuminated Chronicle",
+      journal: "C. Adventurer's Journal",
+      royal: "D. Royal Scribe",
+      grimoire: "E. Dark Grimoire",
+      ledger: "F. Tavern Ledger"
+    },
+    default: "journal",
+    onChange: applyMessageAppearance
   });
 
   Hooks.on("renderChatLog", (app, html) => {
@@ -72,20 +85,24 @@ Hooks.once("init", () => {
 
     const panel = document.createElement("section");
     panel.classList.add("the-bard-tale-panel");
+    panel.classList.add(`the-bard-tale-panel--${getMessageAppearance()}`);
     panel.setAttribute("role", "tabpanel");
     panel.setAttribute("aria-label", "Bard's Tale");
 
+    for (const sample of NARRATION_SAMPLES) {
+      const card = document.createElement("article");
+      card.classList.add("the-bard-card");
+
+      const heading = document.createElement("h3");
+      heading.textContent = sample.title;
+
+      const text = document.createElement("p");
+      text.textContent = sample.text;
+      card.append(heading, text);
+      panel.append(card);
+    }
+
     if (game.user.isGM) {
-      const previewControls = document.createElement("div");
-      previewControls.classList.add("the-bard-preview-controls");
-      previewControls.setAttribute("aria-label", "Narration style previews");
-      panel.append(previewControls);
-
-      const preview = document.createElement("div");
-      preview.classList.add("the-bard-preview");
-      panel.append(preview);
-      renderStylePreview(previewControls, preview);
-
       const testButton = document.createElement("button");
       testButton.type = "button";
       testButton.classList.add("the-bard-test-button");
@@ -96,8 +113,6 @@ Hooks.once("init", () => {
       });
       panel.append(testButton);
       if (testMessagePosted) addTestMessage(panel);
-    } else {
-      renderStylePreview(null, panel);
     }
 
     chatScroll.after(panel);
@@ -122,40 +137,19 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.3.2 loaded successfully.");
+  console.log("The Bard v0.3.3 loaded successfully.");
 });
 
-function renderStylePreview(controls, preview) {
-  preview.className = `the-bard-preview the-bard-preview--${selectedStyle}`;
-  preview.replaceChildren();
+function getMessageAppearance() {
+  const style = game.settings.get(MODULE_ID, MESSAGE_APPEARANCE_SETTING);
+  return STYLE_IDS.includes(style) ? style : "journal";
+}
 
-  if (controls) {
-    controls.replaceChildren();
-    for (const style of VISUAL_STYLES) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.classList.add("the-bard-style-button");
-      button.textContent = style.label;
-      button.setAttribute("aria-pressed", String(style.id === selectedStyle));
-      button.addEventListener("click", () => {
-        selectedStyle = style.id;
-        renderStylePreview(controls, preview);
-      });
-      controls.append(button);
-    }
-  }
-
-  for (const sample of NARRATION_SAMPLES) {
-    const card = document.createElement("article");
-    card.classList.add("the-bard-card");
-
-    const heading = document.createElement("h3");
-    heading.textContent = sample.title;
-
-    const text = document.createElement("p");
-    text.textContent = sample.text;
-    card.append(heading, text);
-    preview.append(card);
+function applyMessageAppearance(style) {
+  const selectedStyle = STYLE_IDS.includes(style) ? style : "journal";
+  for (const panel of document.querySelectorAll(".the-bard-tale-panel")) {
+    panel.classList.remove(...STYLE_IDS.map((id) => `the-bard-tale-panel--${id}`));
+    panel.classList.add(`the-bard-tale-panel--${selectedStyle}`);
   }
 }
 
