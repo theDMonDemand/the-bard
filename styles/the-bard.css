@@ -24,6 +24,7 @@
 
 .the-bard-test-button {
   width: 100%;
+  pointer-events: all;
 }
 
 .the-bard-test-message {
