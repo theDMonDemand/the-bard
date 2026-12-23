@@ -1,21 +1,57 @@
 # The Bard
 
-A narrative chronicler for Foundry VTT that will eventually transform gameplay events into storytelling.
+*Every adventure deserves a storyteller.*
 
-## Current functionality
+**The Bard** is a personal Foundry Virtual Tabletop module designed to transform gameplay events into a readable, narrative chronicle.
 
-The Bard adds a **Bard's Tale** tab beside Foundry's normal Chat tab. When the GM selects Bard's Tale, the existing chat input submits narration there instead of creating a ChatMessage. Select **Chat** to use the normal chat input and message history as usual. Only the GM can submit Bard's Tale entries.
+Developed for Foundry VTT v14 and the Shadowdark RPG system, The Bard separates storytelling from mechanical chat messages through a dedicated **Bard's Tale** tab.
 
-Narration is saved in the world and appears for users in that world after reloads, oldest first. Basic Markdown formatting is supported for bold, italic, bold italic, headings, and paragraphs; raw HTML is displayed as text. Entries are shown in Bard's Tale only and use the selected message appearance. A GM can right-click an entry and choose **Delete**, then confirm its permanent removal.
+### Current Features
 
-The GM-configurable **Message Appearance** setting offers Classic Scroll, Illuminated Chronicle, Adventurer's Journal, Royal Scribe, Dark Grimoire, and Tavern Ledger. Adventurer's Journal is the default. A sample beneath the setting previews the selected appearance before saving. **Enable Bard's Tale Tab** controls whether the tab is shown and requires a reload when changed.
+- A separate Bard's Tale chat interface.
+- GM-authored narration submitted through the existing chat input and saved persistently in the world.
+- Safe formatting for bold, italic, headings, and paragraphs.
+- Six selectable message-card appearances, with a live settings preview.
+- A persistent opening entry when a new Chronicle is initialized.
+- GM-only, confirmed deletion of narration entries.
+- A setting to enable or disable the narration tab.
 
-The tab extends Foundry's rendered chat sidebar. Damage Log should be disabled while testing because both modules modify the chat tab interface.
+The long-term goal is to capture combat, exploration, dialogue, and character actions as a structured narrative that can be edited, exported, and eventually enhanced with AI-generated narration and voiceovers. Those future features are not implemented.
 
-## Install in Foundry
+## Personal Project and AI Disclosure
 
-Install or update from **Setup → Add-on Modules → Install Module** using the stable manifest URL:
+**This is an independent, personal hobby project, developed for my own tabletop gaming group.**
+
+The Bard is designed and developed with extensive assistance from artificial intelligence, including AI-assisted programming, debugging, architectural planning, and creative development.
+
+The use of AI is intentional, transparent, and fundamental to this project's development process.
+
+I respect that others may have different opinions about AI-generated or AI-assisted software. However, this repository is not intended to host debates about those methods.
+
+**If you object to AI-assisted development, this project is probably not for you. You are welcome to move along.**
+
+The project is provided publicly for technical convenience, not as a commercial product or a promise of ongoing support.
+
+## Acknowledgments
+
+Special thanks to **Alan Davies (cs96and)**, creator of [Damage Log](https://codeberg.org/cs96and/FoundryVTT-damage-log).
+
+Damage Log's approach to separating information into a dedicated Foundry chat tab provided valuable inspiration and a technical reference during The Bard's development. The Bard is an independent implementation and does not include Damage Log source code.
+
+The Bard is an independent project and is not affiliated with, endorsed by, or maintained by the Damage Log developer.
+
+## Installation
+
+Install or update The Bard in Foundry using the stable GitHub-hosted manifest:
 
 `https://raw.githubusercontent.com/theDMonDemand/the-bard/main/module.json`
 
-Foundry reads the manifest from that URL and uses its `download` field to retrieve the versioned release ZIP.
+Foundry reads the manifest from that URL and uses its `download` field to retrieve the versioned release ZIP. [View The Bard on GitHub](https://github.com/theDMonDemand/the-bard).
+
+## License and Third-Party Notices
+
+This project is intended primarily for personal use.
+
+All applicable third-party copyright notices, licenses, and attribution requirements must be preserved. Any source code incorporated from other projects remains subject to its original license terms.
+
+No additional rights to third-party software are claimed.

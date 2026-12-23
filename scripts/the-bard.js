@@ -2,6 +2,8 @@ const MODULE_ID = "the-bard";
 const ENABLE_BARDS_TALE_SETTING = "enableBardsTaleTab";
 const MESSAGE_APPEARANCE_SETTING = "messageAppearance";
 const NARRATION_ENTRIES_SETTING = "narrationEntries";
+const CHRONICLE_INITIALIZED_SETTING = "chronicleInitialized";
+const OPENING_ENTRY_ID = "the-bard-opening-chronicle";
 const STYLE_IDS = ["scroll", "illuminated", "journal", "royal", "grimoire", "ledger"];
 const activeTabs = new WeakMap();
 const previewListeners = new WeakMap();
@@ -43,6 +45,15 @@ Hooks.once("init", () => {
     default: [],
     onChange: renderNarrationEntries
   });
+
+  game.settings.register(MODULE_ID, CHRONICLE_INITIALIZED_SETTING, {
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false
+  });
+
+  Hooks.once("ready", initializeChronicle);
 
   Hooks.on("chatMessage", (chatLog, message) => {
     if (activeTabs.get(chatLog) !== "bards-tale") return;
@@ -141,7 +152,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.4.1 loaded successfully.");
+  console.log("The Bard v0.4.2 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -184,6 +195,44 @@ function queueNarrationChange(change) {
       console.error("The Bard | Failed to save changes to Bard's Tale.", error);
       ui.notifications.error("The Bard could not save changes to Bard's Tale. See the console for details.");
     });
+  return narrationSaveQueue;
+}
+
+function initializeChronicle() {
+  if (!game.user.isGM) return;
+
+  narrationSaveQueue = narrationSaveQueue
+    .then(async () => {
+      if (game.settings.get(MODULE_ID, CHRONICLE_INITIALIZED_SETTING)) return;
+
+      const entries = getNarrationEntries();
+      if (entries.length === 0) {
+        await game.settings.set(MODULE_ID, NARRATION_ENTRIES_SETTING, [{
+          id: OPENING_ENTRY_ID,
+          content: `# The Tale Begins\n\nThe ink is fresh, the road uncharted, and the next page waits to be written.\n\n${getOpeningDate()}`
+        }]);
+      }
+
+      await game.settings.set(MODULE_ID, CHRONICLE_INITIALIZED_SETTING, true);
+    })
+    .catch((error) => {
+      console.error("The Bard | Failed to initialize the Chronicle.", error);
+      ui.notifications.error("The Bard could not initialize the Chronicle. See the console for details.");
+    });
+}
+
+function getOpeningDate() {
+  const components = game.time?.components;
+  if (
+    Number.isFinite(components?.year) &&
+    Number.isFinite(components?.month) &&
+    Number.isFinite(components?.dayOfMonth)
+  ) {
+    return `In-game date: Year ${components.year}, Month ${components.month + 1}, Day ${components.dayOfMonth + 1}`;
+  }
+
+  const realDate = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date());
+  return `Real-world date: ${realDate}`;
 }
 
 function renderNarrationEntries(entries) {
@@ -272,7 +321,7 @@ function createMarkdownContent(markdown) {
     paragraphLines = [];
   };
 
-  for (const line of markdown.split(/\r?\n/)) {
+  for (const line of normalizeSupportedBlockMarkup(markdown).split(/\r?\n/)) {
     if (!line.trim()) {
       flushParagraph();
       continue;
@@ -293,22 +342,52 @@ function createMarkdownContent(markdown) {
   return content;
 }
 
+function normalizeSupportedBlockMarkup(markup) {
+  return String(markup)
+    .replace(/<\s*h([1-3])\s*>/gi, (_, level) => `\n\n${"#".repeat(Number(level))} `)
+    .replace(/<\s*\/\s*h[1-3]\s*>/gi, "\n\n")
+    .replace(/<\s*p\s*>/gi, "\n\n")
+    .replace(/<\s*\/\s*p\s*>/gi, "\n\n")
+    .replace(/<\s*br\s*\/?\s*>/gi, "\n");
+}
+
 function appendInlineMarkdown(parent, text) {
-  const tokenPattern = /\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\*(.+?)\*/g;
+  const tokenPattern = /<\s*(\/?)\s*(b|strong|i|em)\s*>|\*\*\*([\s\S]+?)\*\*\*|\*\*([\s\S]+?)\*\*|\*([^*\n]+?)\*/gi;
+  const parentStack = [parent];
+  const openElements = [];
   let lastIndex = 0;
   for (const match of text.matchAll(tokenPattern)) {
-    parent.append(document.createTextNode(text.slice(lastIndex, match.index)));
+    const currentParent = parentStack.at(-1);
+    currentParent.append(document.createTextNode(text.slice(lastIndex, match.index)));
 
-    const element = document.createElement(match[1] ? "strong" : match[2] ? "strong" : "em");
-    if (match[1]) {
-      const emphasis = document.createElement("em");
-      emphasis.textContent = match[1];
-      element.append(emphasis);
+    if (match[2]) {
+      const tagName = ["b", "strong"].includes(match[2].toLowerCase()) ? "strong" : "em";
+      if (match[1]) {
+        const openIndex = openElements.lastIndexOf(tagName);
+        if (openIndex === openElements.length - 1) {
+          openElements.pop();
+          parentStack.pop();
+        } else {
+          currentParent.append(document.createTextNode(match[0]));
+        }
+      } else {
+        const element = document.createElement(tagName);
+        currentParent.append(element);
+        openElements.push(tagName);
+        parentStack.push(element);
+      }
     } else {
-      element.textContent = match[2] ?? match[3];
+      const element = document.createElement(match[3] ? "strong" : match[4] ? "strong" : "em");
+      if (match[3]) {
+        const emphasis = document.createElement("em");
+        appendInlineMarkdown(emphasis, match[3]);
+        element.append(emphasis);
+      } else {
+        appendInlineMarkdown(element, match[4] ?? match[5]);
+      }
+      currentParent.append(element);
     }
-    parent.append(element);
     lastIndex = match.index + match[0].length;
   }
-  parent.append(document.createTextNode(text.slice(lastIndex)));
+  parentStack.at(-1).append(document.createTextNode(text.slice(lastIndex)));
 }
