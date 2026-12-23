@@ -89,7 +89,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.3.0 loaded successfully.");
+  console.log("The Bard v0.3.1 loaded successfully.");
 });
 
 function addTestMessage(panel) {
