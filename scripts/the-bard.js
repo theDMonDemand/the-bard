@@ -1,8 +1,10 @@
 const MODULE_ID = "the-bard";
 const ENABLE_BARDS_TALE_SETTING = "enableBardsTaleTab";
 const MESSAGE_APPEARANCE_SETTING = "messageAppearance";
+const NARRATION_ENTRIES_SETTING = "narrationEntries";
 const STYLE_IDS = ["scroll", "illuminated", "journal", "royal", "grimoire", "ledger"];
 const activeTabs = new WeakMap();
+let narrationSaveQueue = Promise.resolve();
 const NARRATION_SAMPLES = [
   {
     title: "A Road Through the Pines",
@@ -17,8 +19,6 @@ const NARRATION_SAMPLES = [
     text: "At dawn, the party found a line of fresh footprints crossing the frost. They came from the dark mouth of the cave and stopped at the edge of the campfire's ash."
   }
 ];
-
-let testMessagePosted = false;
 
 Hooks.once("init", () => {
   game.settings.register(MODULE_ID, ENABLE_BARDS_TALE_SETTING, {
@@ -47,6 +47,26 @@ Hooks.once("init", () => {
     },
     default: "journal",
     onChange: applyMessageAppearance
+  });
+
+  game.settings.register(MODULE_ID, NARRATION_ENTRIES_SETTING, {
+    scope: "world",
+    config: false,
+    type: Array,
+    default: [],
+    onChange: renderNarrationEntries
+  });
+
+  Hooks.on("chatMessage", (chatLog, message) => {
+    if (activeTabs.get(chatLog) !== "bards-tale") return;
+    if (!game.user.isGM) {
+      ui.notifications.warn("Only the GM can post to Bard's Tale.");
+      return false;
+    }
+
+    const content = String(message ?? "").trim();
+    if (content) queueNarration(content);
+    return false;
   });
 
   Hooks.on("renderChatLog", (app, html) => {
@@ -89,6 +109,10 @@ Hooks.once("init", () => {
     panel.setAttribute("role", "tabpanel");
     panel.setAttribute("aria-label", "Bard's Tale");
 
+    const entries = document.createElement("div");
+    entries.classList.add("the-bard-entries");
+    panel.append(entries);
+
     for (const sample of NARRATION_SAMPLES) {
       const card = document.createElement("article");
       card.classList.add("the-bard-card");
@@ -102,20 +126,8 @@ Hooks.once("init", () => {
       panel.append(card);
     }
 
-    if (game.user.isGM) {
-      const testButton = document.createElement("button");
-      testButton.type = "button";
-      testButton.classList.add("the-bard-test-button");
-      testButton.textContent = "Post Test Message";
-      testButton.addEventListener("click", () => {
-        testMessagePosted = true;
-        addTestMessage(panel);
-      });
-      panel.append(testButton);
-      if (testMessagePosted) addTestMessage(panel);
-    }
-
     chatScroll.after(panel);
+    renderNarrationEntries(getNarrationEntries());
 
     const originalChatDisplay = chatScroll.style.display;
     const selectTab = (tabName) => {
@@ -137,7 +149,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.3.3 loaded successfully.");
+  console.log("The Bard v0.4.0 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -153,11 +165,90 @@ function applyMessageAppearance(style) {
   }
 }
 
-function addTestMessage(panel) {
-  if (panel.querySelector(".the-bard-test-message")) return;
+function getNarrationEntries() {
+  const entries = game.settings.get(MODULE_ID, NARRATION_ENTRIES_SETTING);
+  return Array.isArray(entries)
+    ? entries.filter((entry) => entry && typeof entry.content === "string")
+    : [];
+}
 
-  const message = document.createElement("article");
-  message.classList.add("the-bard-card", "the-bard-test-message");
-  message.textContent = "And so the adventure begins...";
-  panel.append(message);
+function queueNarration(content) {
+  narrationSaveQueue = narrationSaveQueue
+    .then(async () => {
+      const entries = getNarrationEntries();
+      const entry = { content };
+      await game.settings.set(MODULE_ID, NARRATION_ENTRIES_SETTING, [...entries, entry]);
+      renderNarrationEntries(getNarrationEntries());
+    })
+    .catch((error) => {
+      console.error("The Bard | Failed to save Bard's Tale narration.", error);
+      ui.notifications.error("The Bard could not save this narration. See the console for details.");
+    });
+}
+
+function renderNarrationEntries(entries) {
+  for (const container of document.querySelectorAll(".the-bard-entries")) {
+    container.replaceChildren();
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      if (!entry || typeof entry.content !== "string") continue;
+      const card = document.createElement("article");
+      card.classList.add("the-bard-card", "the-bard-narration-card");
+      card.append(createMarkdownContent(entry.content));
+      container.append(card);
+    }
+  }
+}
+
+function createMarkdownContent(markdown) {
+  const content = document.createElement("div");
+  content.classList.add("the-bard-narration-content");
+
+  let paragraphLines = [];
+  const flushParagraph = () => {
+    if (paragraphLines.length === 0) return;
+    const paragraph = document.createElement("p");
+    appendInlineMarkdown(paragraph, paragraphLines.join(" "));
+    content.append(paragraph);
+    paragraphLines = [];
+  };
+
+  for (const line of markdown.split(/\r?\n/)) {
+    if (!line.trim()) {
+      flushParagraph();
+      continue;
+    }
+
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
+    if (heading) {
+      flushParagraph();
+      const element = document.createElement(`h${heading[1].length}`);
+      appendInlineMarkdown(element, heading[2]);
+      content.append(element);
+    } else {
+      paragraphLines.push(line);
+    }
+  }
+
+  flushParagraph();
+  return content;
+}
+
+function appendInlineMarkdown(parent, text) {
+  const tokenPattern = /\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\*(.+?)\*/g;
+  let lastIndex = 0;
+  for (const match of text.matchAll(tokenPattern)) {
+    parent.append(document.createTextNode(text.slice(lastIndex, match.index)));
+
+    const element = document.createElement(match[1] ? "strong" : match[2] ? "strong" : "em");
+    if (match[1]) {
+      const emphasis = document.createElement("em");
+      emphasis.textContent = match[1];
+      element.append(emphasis);
+    } else {
+      element.textContent = match[2] ?? match[3];
+    }
+    parent.append(element);
+    lastIndex = match.index + match[0].length;
+  }
+  parent.append(document.createTextNode(text.slice(lastIndex)));
 }

@@ -2,15 +2,15 @@
 
 A narrative chronicler for Foundry VTT that will eventually transform gameplay events into storytelling.
 
-## v0.3.2 visual prototypes
+## Current functionality
 
-The GM can preview three visual treatments for Bard's Tale cards using the **A · Classic Scroll**, **B · Illuminated Chronicle**, and **C · Adventurer's Journal** buttons. Each style shows the same three sample entries so their readability and spacing can be compared in Foundry's narrow chat sidebar. These are CSS-only styles and use no external image assets.
+The Bard adds a **Bard's Tale** tab beside Foundry's normal Chat tab. When the GM selects Bard's Tale, the existing chat input submits narration there instead of creating a ChatMessage. Select **Chat** to use the normal chat input and message history as usual. Only the GM can submit Bard's Tale entries.
 
-The **Post Test Message** button remains separate and adds one sample sentence to Bard's Tale only. It is not a Foundry chat message and is retained for the current page session when chat rerenders. The previews do not automate narration or track combat.
+Narration is saved in the world and appears for users in that world after reloads. Basic Markdown formatting is supported for bold, italic, bold italic, headings, and paragraphs; raw HTML is displayed as text. Entries are shown in Bard's Tale only and use the selected message appearance.
 
-The tab remains an experimental extension of Foundry's rendered chat DOM. Damage Log should be disabled while testing because both modules manipulate the chat tab interface.
+The GM-configurable **Message Appearance** setting offers Classic Scroll, Illuminated Chronicle, Adventurer's Journal, Royal Scribe, Dark Grimoire, and Tavern Ledger. Adventurer's Journal is the default. **Enable Bard's Tale Tab** controls whether the tab is shown and requires a reload when changed.
 
-The GM-configurable **Enable Bard's Tale Tab** setting remains under **Game Settings → Configure Settings → The Bard**. It is enabled by default and Foundry prompts for a reload when changed.
+The tab extends Foundry's rendered chat sidebar. Damage Log should be disabled while testing because both modules modify the chat tab interface.
 
 ## Install in Foundry
 
