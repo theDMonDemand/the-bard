@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Add manually managed chapters with separately saved narration entries and GM editing.
+- Add GM chapter and Tale actions to the Bard's Tale tab context menu.
+- Include chapter titles and types in Markdown exports.
+
 ## 0.4.4
 
 - Use Foundry's file-download utility for Markdown exports.

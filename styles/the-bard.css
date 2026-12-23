@@ -228,6 +228,16 @@
   margin-top: 10px;
 }
 
+.the-bard-chapter-type {
+  font-size: 0.85em;
+  font-style: italic;
+}
+
+.the-bard-chapter-entry {
+  position: relative;
+  margin-top: 0.75rem;
+}
+
 .the-bard-delete-menu {
   position: absolute;
   z-index: 1;
@@ -235,4 +245,8 @@
   right: 0.25rem;
   width: auto;
   pointer-events: all;
+}
+
+.the-bard-delete-menu button {
+  width: auto;
 }

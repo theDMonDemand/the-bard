@@ -4,6 +4,7 @@ const MESSAGE_APPEARANCE_SETTING = "messageAppearance";
 const NARRATION_ENTRIES_SETTING = "narrationEntries";
 const CHRONICLE_INITIALIZED_SETTING = "chronicleInitialized";
 const OPENING_ENTRY_ID = "the-bard-opening-chronicle";
+const CHAPTER_TYPES = ["Combat", "Exploration", "Travel", "Rest", "Other"];
 const STYLE_IDS = ["scroll", "illuminated", "journal", "royal", "grimoire", "ledger"];
 const activeTabs = new WeakMap();
 const previewListeners = new WeakMap();
@@ -138,6 +139,14 @@ Hooks.once("init", () => {
 
     nav.append(chatTab, bardTab);
     chatScroll.before(nav);
+    if (game.user.isGM) {
+      new foundry.applications.ux.ContextMenu.implementation(nav, '[data-tab="bards-tale"]', [
+        { label: "New Chapter...", icon: "fa-solid fa-book-open", onClick: () => createChapter() },
+        { label: "End Chapter", icon: "fa-solid fa-book", visible: () => !!getActiveChapter(getNarrationEntries()), onClick: () => endChapter() },
+        { label: "Export Current Tale", icon: "fa-solid fa-download", onClick: () => exportCurrentTale() },
+        { label: "Delete Current Tale...", icon: "fa-solid fa-trash", onClick: () => deleteCurrentTale() }
+      ], { jQuery: false });
+    }
 
     const panel = document.createElement("section");
     panel.classList.add("the-bard-tale-panel");
@@ -168,7 +177,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.4.4 loaded successfully.");
+  console.log("The Bard v0.5.0 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -195,7 +204,65 @@ function getNarrationEntries() {
 }
 
 function queueNarration(content) {
-  queueNarrationChange((entries) => [...entries, { content }]);
+  queueNarrationChange((entries) => {
+    const activeChapter = getActiveChapter(entries);
+    return [...entries, activeChapter ? { content, chapterId: activeChapter.id } : { content }];
+  });
+}
+
+function getActiveChapter(entries) {
+  return entries.findLast((entry) => entry?.kind === "chapter" && entry.active === true);
+}
+
+async function createChapter() {
+  if (!game.user.isGM) return;
+  try {
+    await narrationSaveQueue;
+    if (getActiveChapter(getNarrationEntries())) {
+      ui.notifications.warn("End the active chapter before starting a new one.");
+      return;
+    }
+    const result = await foundry.applications.api.DialogV2.input({
+      window: { title: "New Chapter" },
+      content: `<label>Chapter name <input name="name" type="text" maxlength="120" required autofocus></label>
+        <label>Chapter type <select name="type">
+          ${CHAPTER_TYPES.map((type) => `<option value="${type}">${type}</option>`).join("")}
+        </select></label>`,
+      ok: { label: "Start Chapter" },
+      rejectClose: false,
+      modal: true
+    });
+    if (!result || !game.user.isGM) return;
+    const name = typeof result.name === "string" ? result.name.trim() : "";
+    if (!name || name.length > 120 || !CHAPTER_TYPES.includes(result.type)) {
+      ui.notifications.warn("Enter a chapter name and select a valid chapter type.");
+      return;
+    }
+    queueNarrationChange((entries) => {
+      if (!game.user.isGM) return null;
+      if (getActiveChapter(entries)) {
+        ui.notifications.warn("End the active chapter before starting a new one.");
+        return null;
+      }
+      return [...entries, { kind: "chapter", id: foundry.utils.randomID(), name, type: result.type, active: true }];
+    });
+  } catch (error) {
+    console.error("The Bard | Could not start a chapter.", error);
+    ui.notifications.error("The Bard could not start a chapter. See the console for details.");
+  }
+}
+
+function endChapter() {
+  if (!game.user.isGM) return;
+  queueNarrationChange((entries) => {
+    if (!game.user.isGM) return null;
+    const chapter = getActiveChapter(entries);
+    if (!chapter) {
+      ui.notifications.warn("There is no active chapter.");
+      return null;
+    }
+    return entries.map((entry) => entry === chapter ? { ...entry, active: false } : entry);
+  });
 }
 
 function queueNarrationChange(change) {
@@ -257,11 +324,15 @@ async function exportCurrentTale() {
     await narrationSaveQueue;
     if (!game.user.isGM) return;
     const entries = getNarrationEntries();
-    if (entries.some((entry) => !entry || typeof entry.content !== "string")) {
+    if (entries.some((entry) => !entry || (entry.kind === "chapter"
+      ? typeof entry.name !== "string" || !CHAPTER_TYPES.includes(entry.type)
+      : typeof entry.content !== "string"))) {
       throw new Error("A saved narration entry has invalid content.");
     }
     const date = new Date().toISOString();
-    const sections = entries.map((entry) => narrationToMarkdown(entry.content));
+    const sections = entries.map((entry) => entry.kind === "chapter"
+      ? `## ${escapeMarkdown(entry.name)}\n\n*${entry.type}*`
+      : narrationToMarkdown(entry.content));
     const markdown = [`# The Bard's Tale`, `Exported: ${date}`, ...sections].join("\n\n---\n\n") + "\n";
     foundry.utils.saveDataToFile(markdown, "text/markdown;charset=utf-8", `the-bards-tale-${date.slice(0, 10)}.md`);
   } catch (error) {
@@ -280,11 +351,15 @@ function narrationToMarkdown(content) {
 }
 
 function inlineToMarkdown(node) {
-  if (node.nodeType === 3) return node.textContent.replace(/[\\`*_[\]<>#]/g, "\\$&");
+  if (node.nodeType === 3) return escapeMarkdown(node.textContent);
   const content = Array.from(node.childNodes, inlineToMarkdown).join("");
   if (node.tagName === "STRONG") return `**${content}**`;
   if (node.tagName === "EM") return `*${content}*`;
   return content;
+}
+
+function escapeMarkdown(text) {
+  return text.replace(/[\\`*_[\]<>#]/g, "\\$&");
 }
 
 async function deleteCurrentTale() {
@@ -330,9 +405,28 @@ function renderNarrationEntries(entries) {
   const snapshot = JSON.stringify(entries);
   for (const panel of document.querySelectorAll(".the-bard-tale-panel")) {
     panel.replaceChildren();
+    const chapterCards = new Map();
     entries.forEach((entry, index) => {
+      if (entry?.kind === "chapter") {
+        const card = document.createElement("article");
+        card.classList.add("the-bard-card", "the-bard-chapter");
+        const heading = document.createElement("h3");
+        heading.textContent = entry.name;
+        const type = document.createElement("div");
+        type.classList.add("the-bard-chapter-type");
+        type.textContent = `${entry.type}${entry.active ? " — Active" : ""}`;
+        card.append(heading, type);
+        chapterCards.set(entry.id, card);
+        panel.append(card);
+        return;
+      }
       if (!entry || typeof entry.content !== "string") return;
-      const card = createNarrationCard(entry.content);
+      const chapterCard = chapterCards.get(entry.chapterId);
+      const card = chapterCard ? document.createElement("div") : createNarrationCard(entry.content);
+      if (chapterCard) {
+        card.classList.add("the-bard-chapter-entry");
+        card.append(createMarkdownContent(entry.content));
+      }
       if (game.user.isGM) {
         card.addEventListener("contextmenu", (event) => {
           if (!game.user.isGM) return;
@@ -341,7 +435,7 @@ function renderNarrationEntries(entries) {
           showDeleteMenu(card, index, snapshot);
         });
       }
-      panel.append(card);
+      (chapterCard ?? panel).append(card);
     });
   }
 }
@@ -355,19 +449,30 @@ function createNarrationCard(content) {
 
 function showDeleteMenu(card, index, snapshot) {
   const previous = document.querySelector(".the-bard-delete-menu");
-  previous?.blur();
+  previous?.querySelector(":focus")?.blur();
   previous?.remove();
-  const button = document.createElement("button");
-  button.type = "button";
-  button.classList.add("the-bard-delete-menu");
-  button.textContent = "Delete";
-  card.append(button);
-  button.addEventListener("blur", () => button.remove());
-  button.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") button.blur();
+  const menu = document.createElement("div");
+  menu.classList.add("the-bard-delete-menu");
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.textContent = "Edit";
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.textContent = "Delete";
+  menu.append(editButton, deleteButton);
+  card.append(menu);
+  menu.addEventListener("focusout", (event) => {
+    if (!menu.contains(event.relatedTarget)) menu.remove();
   });
-  button.addEventListener("click", async () => {
-    button.blur();
+  menu.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") document.activeElement.blur();
+  });
+  editButton.addEventListener("click", () => {
+    document.activeElement.blur();
+    editNarration(index, snapshot);
+  });
+  deleteButton.addEventListener("click", async () => {
+    document.activeElement.blur();
     if (!game.user.isGM) return;
     let confirmed;
     try {
@@ -391,7 +496,43 @@ function showDeleteMenu(card, index, snapshot) {
       return entries.filter((_, entryIndex) => entryIndex !== index);
     });
   });
-  button.focus();
+  deleteButton.focus();
+}
+
+async function editNarration(index, snapshot) {
+  if (!game.user.isGM) return;
+  try {
+    const entries = getNarrationEntries();
+    if (JSON.stringify(entries) !== snapshot || typeof entries[index]?.content !== "string") {
+      ui.notifications.warn("Bard's Tale changed. Please select the entry again before editing it.");
+      return;
+    }
+    const value = entries[index].content.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const result = await foundry.applications.api.DialogV2.input({
+      window: { title: "Edit Bard's Tale entry" },
+      content: `<label>Narration <textarea name="content" rows="10" required>${value}</textarea></label>`,
+      ok: { label: "Save" },
+      rejectClose: false,
+      modal: true
+    });
+    if (!result || !game.user.isGM) return;
+    const content = typeof result.content === "string" ? result.content.trim() : "";
+    if (!content) {
+      ui.notifications.warn("Narration cannot be empty.");
+      return;
+    }
+    queueNarrationChange((current) => {
+      if (!game.user.isGM) return null;
+      if (JSON.stringify(current) !== snapshot) {
+        ui.notifications.warn("Bard's Tale changed. Please select the entry again before editing it.");
+        return null;
+      }
+      return current.map((entry, entryIndex) => entryIndex === index ? { ...entry, content } : entry);
+    });
+  } catch (error) {
+    console.error("The Bard | Could not edit narration.", error);
+    ui.notifications.error("The Bard could not edit narration. See the console for details.");
+  }
 }
 
 function createMarkdownContent(markdown) {

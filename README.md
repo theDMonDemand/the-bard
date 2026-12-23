@@ -13,13 +13,16 @@ Developed for Foundry VTT v14 and the Shadowdark RPG system, The Bard separates 
 - Safe formatting for bold, italic, headings, and paragraphs.
 - Six selectable message-card appearances, with a live settings preview.
 - A persistent opening entry when a new Chronicle is initialized.
-- GM-only, confirmed deletion of narration entries.
+- GM-managed chapters with a title and type, containing separately saved narration entries.
+- GM-only editing and confirmed deletion of narration entries.
 - GM-only Markdown export and confirmed deletion of the current Tale from Module Settings.
 - A setting to enable or disable the narration tab.
 
 The long-term goal is to capture combat, exploration, dialogue, and character actions as a structured narrative that can be edited and eventually enhanced with AI-generated narration and voiceovers. Those future features are not implemented.
 
 ### Managing the current Tale
+
+Right-click **Bard's Tale** as GM to start or end a chapter, export, or delete the current Tale. End the active chapter before starting another. Narration posted outside a chapter remains a standalone card. Right-click a narration entry to edit or delete it.
 
 In The Bard's Module Settings, **Export Current Tale** downloads the saved narration as Markdown in chronological order, with an export date. **Delete Current Tale** permanently clears the world's Bard entries only after confirmation; it does not delete normal chat or create a replacement Tale.
 
