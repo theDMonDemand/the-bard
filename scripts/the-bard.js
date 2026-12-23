@@ -168,7 +168,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.4.3 loaded successfully.");
+  console.log("The Bard v0.4.4 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -263,18 +263,7 @@ async function exportCurrentTale() {
     const date = new Date().toISOString();
     const sections = entries.map((entry) => narrationToMarkdown(entry.content));
     const markdown = [`# The Bard's Tale`, `Exported: ${date}`, ...sections].join("\n\n---\n\n") + "\n";
-    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `the-bards-tale-${date.slice(0, 10)}.md`;
-    document.body.append(link);
-    try {
-      link.click();
-    } finally {
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
+    foundry.utils.saveDataToFile(markdown, "text/markdown;charset=utf-8", `the-bards-tale-${date.slice(0, 10)}.md`);
   } catch (error) {
     console.error("The Bard | Failed to export the current Tale.", error);
     ui.notifications.error("The Bard could not export the current Tale. See the console for details.");

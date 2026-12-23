@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- Use Foundry's file-download utility for Markdown exports.
+
 ## 0.4.3
 
 - Correct paragraph spacing and keep narration cards at their natural height.
