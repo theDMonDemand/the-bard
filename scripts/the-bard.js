@@ -74,6 +74,7 @@ Hooks.once("init", () => {
     if (!group) return;
 
     group.parentElement.querySelector(".the-bard-appearance-preview")?.remove();
+    group.parentElement.querySelector(".the-bard-tale-actions")?.remove();
     const previousListener = previewListeners.get(select);
     if (previousListener) select.removeEventListener("change", previousListener);
 
@@ -82,6 +83,21 @@ Hooks.once("init", () => {
     preview.setAttribute("aria-label", "Message appearance preview");
     preview.append(createNarrationCard("### A Bard's Tale\n\nAnd so the **adventure** begins..."));
     group.after(preview);
+
+    if (game.user.isGM) {
+      const actions = document.createElement("div");
+      actions.classList.add("the-bard-tale-actions");
+      const exportButton = document.createElement("button");
+      exportButton.type = "button";
+      exportButton.textContent = "Export Current Tale";
+      exportButton.addEventListener("click", exportCurrentTale);
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.textContent = "Delete Current Tale";
+      deleteButton.addEventListener("click", deleteCurrentTale);
+      actions.append(exportButton, deleteButton);
+      preview.after(actions);
+    }
 
     const updatePreview = () => setAppearance(preview, select.value);
     previewListeners.set(select, updatePreview);
@@ -152,7 +168,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.4.2 loaded successfully.");
+  console.log("The Bard v0.4.3 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -186,7 +202,7 @@ function queueNarrationChange(change) {
   narrationSaveQueue = narrationSaveQueue
     .then(async () => {
       const entries = getNarrationEntries();
-      const updatedEntries = change(entries);
+      const updatedEntries = await change(entries);
       if (!updatedEntries) return;
       await game.settings.set(MODULE_ID, NARRATION_ENTRIES_SETTING, updatedEntries);
       renderNarrationEntries(getNarrationEntries());
@@ -233,6 +249,87 @@ function getOpeningDate() {
 
   const realDate = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date());
   return `Real-world date: ${realDate}`;
+}
+
+async function exportCurrentTale() {
+  if (!game.user.isGM) return;
+  try {
+    await narrationSaveQueue;
+    if (!game.user.isGM) return;
+    const entries = getNarrationEntries();
+    if (entries.some((entry) => !entry || typeof entry.content !== "string")) {
+      throw new Error("A saved narration entry has invalid content.");
+    }
+    const date = new Date().toISOString();
+    const sections = entries.map((entry) => narrationToMarkdown(entry.content));
+    const markdown = [`# The Bard's Tale`, `Exported: ${date}`, ...sections].join("\n\n---\n\n") + "\n";
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `the-bards-tale-${date.slice(0, 10)}.md`;
+    document.body.append(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  } catch (error) {
+    console.error("The Bard | Failed to export the current Tale.", error);
+    ui.notifications.error("The Bard could not export the current Tale. See the console for details.");
+  }
+}
+
+function narrationToMarkdown(content) {
+  const formatted = createMarkdownContent(content);
+  return Array.from(formatted.children, (element) => {
+    const text = Array.from(element.childNodes, inlineToMarkdown).join("");
+    const heading = /^H([1-3])$/.exec(element.tagName);
+    return heading ? `${"#".repeat(Number(heading[1]))} ${text}` : text;
+  }).join("\n\n");
+}
+
+function inlineToMarkdown(node) {
+  if (node.nodeType === 3) return node.textContent.replace(/[\\`*_[\]<>#]/g, "\\$&");
+  const content = Array.from(node.childNodes, inlineToMarkdown).join("");
+  if (node.tagName === "STRONG") return `**${content}**`;
+  if (node.tagName === "EM") return `*${content}*`;
+  return content;
+}
+
+async function deleteCurrentTale() {
+  if (!game.user.isGM) return;
+  try {
+    await narrationSaveQueue;
+    if (!game.user.isGM) return;
+    const snapshot = JSON.stringify(getNarrationEntries());
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: "Delete Current Tale?" },
+      content: "<p>All Bard's Tale entries in this world will be permanently deleted. This cannot be undone.</p>",
+      rejectClose: false,
+      modal: true
+    });
+    if (confirmed !== true || !game.user.isGM) return;
+    queueNarrationChange(async (entries) => {
+      if (!game.user.isGM) return null;
+      if (JSON.stringify(entries) !== snapshot) {
+        ui.notifications.warn("Bard's Tale changed. Please review it and confirm deletion again.");
+        return null;
+      }
+      if (!game.settings.get(MODULE_ID, CHRONICLE_INITIALIZED_SETTING)) {
+        await game.settings.set(MODULE_ID, CHRONICLE_INITIALIZED_SETTING, true);
+      }
+      if (JSON.stringify(getNarrationEntries()) !== snapshot) {
+        ui.notifications.warn("Bard's Tale changed. Please review it and confirm deletion again.");
+        return null;
+      }
+      return [];
+    });
+  } catch (error) {
+    console.error("The Bard | Failed to confirm deletion of the current Tale.", error);
+    ui.notifications.error("The Bard could not confirm deletion of the current Tale. See the console for details.");
+  }
 }
 
 function renderNarrationEntries(entries) {

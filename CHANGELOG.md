@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+
+- Correct paragraph spacing and keep narration cards at their natural height.
+- Add GM-only Markdown export and confirmed deletion of the current Tale.
+
 ## 0.4.2
 
 - Render approved HTML-style bold, italic, headings, and paragraphs through the same safe card renderer as Markdown and the settings preview.

@@ -43,6 +43,16 @@
   gap: 0.65rem;
 }
 
+.the-bard-tale-panel {
+  align-content: start;
+}
+
+.the-bard-tale-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
 .the-bard-card {
   position: relative;
   box-sizing: border-box;
@@ -214,8 +224,8 @@
   margin-top: 0;
 }
 
-.the-bard-narration-content > * + * {
-  margin-top: 0.65rem;
+.the-bard-card .the-bard-narration-content > * + * {
+  margin-top: 10px;
 }
 
 .the-bard-delete-menu {
