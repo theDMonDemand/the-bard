@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- Add optional, disabled-by-default automatic Combat chapters with editable opening and closing narration.
+- Keep combat chapters associated with their Combat document and leave ambiguous resets or deletions for the GM to manage.
+
 ## 0.5.2
 
 - Add Dialogue, Discovery, Roleplay, Downtime, Shopping & Trade, Quest & Decision, and Transition chapter types.

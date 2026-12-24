@@ -3,7 +3,11 @@ const ENABLE_BARDS_TALE_SETTING = "enableBardsTaleTab";
 const MESSAGE_APPEARANCE_SETTING = "messageAppearance";
 const NARRATION_ENTRIES_SETTING = "narrationEntries";
 const CHRONICLE_INITIALIZED_SETTING = "chronicleInitialized";
+const AUTO_COMBAT_SETTING = "automaticCombatChapters";
+const COMBAT_TRACKING_KIND = "combat-tracking";
 const OPENING_ENTRY_ID = "the-bard-opening-chronicle";
+const COMBAT_OPENING = "### And So, Steel Is Drawn...\n\nOnce again, our intrepid adventurers face the uncertain whims of battle. Whether courage, cunning, or spectacular foolishness shall prevail remains to be seen. The Bard sharpens his quill.";
+const COMBAT_CLOSING = "### The Dust Settles\n\nThe clash has ended, and the Bard pauses to collect his thoughts. The finer details of this encounter shall be recorded once the witnesses have stopped arguing about what happened.";
 const CHAPTER_TYPES = [
   "Combat",
   "Exploration",
@@ -21,6 +25,8 @@ const CHAPTER_TYPES = [
 const STYLE_IDS = ["scroll", "illuminated", "journal", "royal", "grimoire", "ledger"];
 const activeTabs = new WeakMap();
 const previewListeners = new WeakMap();
+const pendingCombatStarts = new Set();
+const pendingCombatEnds = new Map();
 let narrationSaveQueue = Promise.resolve();
 
 Hooks.once("init", () => {
@@ -52,6 +58,15 @@ Hooks.once("init", () => {
     onChange: applyMessageAppearance
   });
 
+  game.settings.register(MODULE_ID, AUTO_COMBAT_SETTING, {
+    name: "Automatic Combat Chapters",
+    hint: "Create a chapter and opening and closing narration for a combat. Only one automatic combat chapter can be managed at a time.",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false
+  });
+
   game.settings.register(MODULE_ID, NARRATION_ENTRIES_SETTING, {
     scope: "world",
     config: false,
@@ -68,6 +83,7 @@ Hooks.once("init", () => {
   });
 
   Hooks.once("ready", initializeChronicle);
+  Hooks.once("ready", setupCombatChapters);
 
   Hooks.on("chatMessage", (chatLog, message) => {
     if (activeTabs.get(chatLog) !== "bards-tale") return;
@@ -191,7 +207,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.5.2 loaded successfully.");
+  console.log("The Bard v0.6.0 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -226,6 +242,158 @@ function queueNarration(content) {
 
 function getActiveChapter(entries) {
   return entries.findLast((entry) => entry?.kind === "chapter" && entry.active === true);
+}
+
+function canManageCombat(userId) {
+  try {
+    if (!game.user.isGM || !game.settings.get(MODULE_ID, AUTO_COMBAT_SETTING)) return false;
+    if (userId !== game.user.id) return false;
+    if (Array.from(game.users).filter((user) => user.isGM && user.active).length !== 1) {
+      ui.notifications.warn("The Bard cannot safely manage combat chapters while multiple GMs are connected.");
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("The Bard | Could not check combat chapter settings.", error);
+    return false;
+  }
+}
+
+function setupCombatChapters() {
+  const combatPrototype = foundry.documents.Combat.implementation.prototype;
+  const originalEndCombat = combatPrototype.endCombat;
+  combatPrototype.endCombat = function (...args) {
+    let manage;
+    try {
+      manage = canManageCombat(game.user.id);
+    } catch (error) {
+      console.error("The Bard | Could not check combat chapter settings.", error);
+      return originalEndCombat.apply(this, args);
+    }
+    if (!manage) return originalEndCombat.apply(this, args);
+    const combatId = this.id;
+    const existing = pendingCombatEnds.get(combatId);
+    if (existing) {
+      existing.ambiguous = true;
+      return originalEndCombat.apply(this, args);
+    }
+
+    const pending = { deleted: false, ambiguous: false };
+    pendingCombatEnds.set(combatId, pending);
+    let result;
+    try {
+      result = originalEndCombat.apply(this, args);
+    } catch (error) {
+      pendingCombatEnds.delete(combatId);
+      throw error;
+    }
+    Promise.resolve(result).then((endedCombat) => {
+      pendingCombatEnds.delete(combatId);
+      if (!pending.deleted) return;
+      if (pending.ambiguous || endedCombat?.id !== combatId) {
+        interruptCombatChapter(combatId, "The combat's end could not be confirmed.");
+        return;
+      }
+      finishCombatChapter(combatId);
+    }, () => {
+      pendingCombatEnds.delete(combatId);
+      if (pending.deleted) interruptCombatChapter(combatId, "The combat's end could not be confirmed.");
+    });
+    return result;
+  };
+
+  Hooks.on("combatStart", (combat) => {
+    if (game.user.isGM && game.settings.get(MODULE_ID, AUTO_COMBAT_SETTING)) {
+      pendingCombatStarts.add(combat.id);
+    }
+  });
+
+  Hooks.on("updateCombat", (combat, changes, options, userId) => {
+    const isStart = pendingCombatStarts.has(combat.id) && combat.started && Number(changes.round) > 0;
+    if (isStart) pendingCombatStarts.delete(combat.id);
+    if (!canManageCombat(userId)) return;
+    if (isStart) {
+      startCombatChapter(combat.id);
+    } else if (Object.hasOwn(changes, "round") && (changes.round === 0 || changes.round === null)) {
+      interruptCombatChapter(combat.id, "The combat was reset.");
+    }
+  });
+
+  Hooks.on("deleteCombat", (combat, options, userId) => {
+    pendingCombatStarts.delete(combat.id);
+    if (!canManageCombat(userId)) return;
+    const pending = pendingCombatEnds.get(combat.id);
+    if (pending) {
+      pending.deleted = true;
+      return;
+    }
+    interruptCombatChapter(combat.id, "The combat was deleted without a confirmed normal end.");
+  });
+
+  if (canManageCombat(game.user.id)) {
+    queueNarrationChange((entries) => {
+      if (!canManageCombat(game.user.id)) return null;
+      let changed = false;
+      const reconciled = entries.map((entry) => {
+        if (entry?.kind !== COMBAT_TRACKING_KIND || entry.status !== "active") return entry;
+        const combat = game.combats.get(entry.combatId);
+        if (combat?.started) return entry;
+        changed = true;
+        ui.notifications.warn("The Bard could not confirm the combat's end or reset while disconnected. Its chapter remains open.");
+        return { ...entry, status: "interrupted" };
+      });
+      return changed ? reconciled : null;
+    });
+  }
+}
+
+function startCombatChapter(combatId) {
+  queueNarrationChange((entries) => {
+    if (!canManageCombat(game.user.id)) return null;
+    if (entries.some((entry) => entry?.kind === COMBAT_TRACKING_KIND && entry.combatId === combatId)) return null;
+
+    const activeChapter = getActiveChapter(entries);
+    const activeCombat = entries.find((entry) => entry?.kind === COMBAT_TRACKING_KIND && entry.status === "active");
+    if (activeChapter || activeCombat) {
+      ui.notifications.warn("The Bard did not start a combat chapter because a chapter is already active.");
+      return [...entries, { kind: COMBAT_TRACKING_KIND, combatId, status: "skipped" }];
+    }
+
+    const chapterId = foundry.utils.randomID();
+    return [
+      ...entries,
+      { kind: COMBAT_TRACKING_KIND, combatId, chapterId, status: "active" },
+      { kind: "chapter", id: chapterId, name: "An Encounter Begins", type: "Combat", active: true },
+      { id: foundry.utils.randomID(), chapterId, content: COMBAT_OPENING }
+    ];
+  });
+}
+
+function finishCombatChapter(combatId) {
+  queueNarrationChange((entries) => {
+    if (!canManageCombat(game.user.id)) return null;
+    const tracking = entries.find((entry) => entry?.kind === COMBAT_TRACKING_KIND && entry.combatId === combatId);
+    if (!tracking || tracking.status !== "active") return null;
+    const chapter = entries.find((entry) => entry?.kind === "chapter" && entry.id === tracking.chapterId);
+    if (!chapter?.active) {
+      ui.notifications.warn("The Bard left the combat chapter unchanged because it is no longer active.");
+      return entries.map((entry) => entry === tracking ? { ...entry, status: "interrupted" } : entry);
+    }
+    return [
+      ...closeChapter(entries, chapter, "finished"),
+      { id: foundry.utils.randomID(), chapterId: chapter.id, content: COMBAT_CLOSING }
+    ];
+  });
+}
+
+function interruptCombatChapter(combatId, reason) {
+  queueNarrationChange((entries) => {
+    if (!canManageCombat(game.user.id)) return null;
+    const tracking = entries.find((entry) => entry?.kind === COMBAT_TRACKING_KIND && entry.combatId === combatId);
+    if (!tracking || tracking.status !== "active") return null;
+    ui.notifications.warn(`${reason} The Bard left the chapter open for the GM to manage.`);
+    return entries.map((entry) => entry === tracking ? { ...entry, status: "interrupted" } : entry);
+  });
 }
 
 async function createChapter() {
@@ -275,7 +443,17 @@ function endChapter() {
       ui.notifications.warn("There is no active chapter.");
       return null;
     }
-    return entries.map((entry) => entry === chapter ? { ...entry, active: false } : entry);
+    return closeChapter(entries, chapter, "manual");
+  });
+}
+
+function closeChapter(entries, chapter, status) {
+  return entries.map((entry) => {
+    if (entry === chapter) return { ...entry, active: false };
+    if (entry?.kind === COMBAT_TRACKING_KIND && entry.chapterId === chapter.id && entry.status === "active") {
+      return { ...entry, status };
+    }
+    return entry;
   });
 }
 
@@ -388,6 +566,9 @@ async function deleteChapter(chapterId, snapshot) {
       return current
         .filter((entry) => !(entry?.kind === "chapter" && entry.id === chapterId))
         .map((entry) => {
+          if (entry?.kind === COMBAT_TRACKING_KIND && entry.chapterId === chapterId && entry.status === "active") {
+            return { ...entry, status: "deleted" };
+          }
           if (entry?.chapterId !== chapterId) return entry;
           const standaloneEntry = { ...entry };
           delete standaloneEntry.chapterId;
@@ -466,7 +647,7 @@ async function exportCurrentTale() {
   try {
     await narrationSaveQueue;
     if (!game.user.isGM) return;
-    const entries = getNarrationEntries();
+    const entries = getNarrationEntries().filter((entry) => entry?.kind !== COMBAT_TRACKING_KIND);
     if (entries.some((entry) => !entry || (entry.kind === "chapter"
       ? typeof entry.name !== "string" || !CHAPTER_TYPES.includes(entry.type)
       : typeof entry.content !== "string"))) {
@@ -540,7 +721,9 @@ async function deleteCurrentTale() {
         ui.notifications.warn("Bard's Tale changed. Please review it and confirm deletion again.");
         return null;
       }
-      return [];
+      return entries
+        .filter((entry) => entry?.kind === COMBAT_TRACKING_KIND)
+        .map((entry) => entry.status === "active" ? { ...entry, status: "deleted" } : entry);
     });
   } catch (error) {
     console.error("The Bard | Failed to confirm deletion of the current Tale.", error);

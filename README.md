@@ -14,12 +14,13 @@ Developed for Foundry VTT v14 and the Shadowdark RPG system, The Bard separates 
 - Six selectable message-card appearances, with a live settings preview.
 - A persistent opening entry when a new Chronicle is initialized.
 - GM-managed chapters with editable titles and twelve types: Combat, Exploration, Travel, Rest, Other, Dialogue, Discovery, Roleplay, Downtime, Shopping & Trade, Quest & Decision, and Transition.
+- Optional automatic Combat chapters with editable opening and closing narration; disabled by default.
 - GM-only chapter-header editing and deletion; deleting a chapter preserves its narration entries as standalone cards.
 - GM-only editing and confirmed deletion of narration entries.
 - GM-only Markdown export and confirmed deletion of the current Tale from Module Settings.
 - A setting to enable or disable the narration tab.
 
-The long-term goal is to capture combat, exploration, dialogue, and character actions as a structured narrative that can be edited and eventually enhanced with AI-generated narration and voiceovers. Those future features are not implemented.
+The long-term goal is to capture combat events, exploration, dialogue, and character actions as a structured narrative that can be edited and eventually enhanced with AI-generated narration and voiceovers. Event capture, AI narration, and voiceovers are not implemented.
 
 ### Managing the current Tale
 
@@ -28,6 +29,12 @@ Right-click **Bard's Tale** as GM to start or end a chapter, export, or delete t
 When Bard's Tale is selected, input beginning with `/` is passed to Foundry's normal chat-command processor instead of being saved as narration. This preserves commands such as `/r 1d20` and `/roll 2d6` without changing the selected tab.
 
 In The Bard's Module Settings, **Export Current Tale** downloads the saved narration as Markdown in chronological order, with an export date. **Delete Current Tale** permanently clears the world's Bard entries only after confirmation; it does not delete normal chat or create a replacement Tale.
+
+### Automatic Combat Chapters
+
+Enable **Automatic Combat Chapters** in The Bard's Module Settings to create an editable Combat chapter and opening card when a new combat starts. Ending that combat normally adds an editable closing card and closes its chapter. The feature does not change combat mechanics or record rolls, damage, or outcomes.
+
+Only one automatic combat chapter can be managed at a time, and an existing active chapter is left untouched. If a combat is reset or deleted without a confirmed normal end, its chapter remains open for the GM to manage. If more than one GM is connected, automatic combat changes are paused to avoid conflicting writes. Use only one GM browser session while this feature is enabled. Enabling the setting does not retroactively create chapters for combats already in progress.
 
 ## Personal Project and AI Disclosure
 
