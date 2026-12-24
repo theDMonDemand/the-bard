@@ -13,8 +13,8 @@ Developed for Foundry VTT v14 and the Shadowdark RPG system, The Bard separates 
 - Safe formatting for bold, italic, headings, and paragraphs.
 - Six selectable message-card appearances, with a live settings preview.
 - A persistent opening entry when a new Chronicle is initialized.
-- GM-managed chapters with editable titles and twelve types: Combat, Exploration, Travel, Rest, Other, Dialogue, Discovery, Roleplay, Downtime, Shopping & Trade, Quest & Decision, and Transition.
-- Optional automatic Combat chapters with editable opening and closing narration; disabled by default.
+- GM-managed chapters with editable titles and twelve types: Combat, Travel, Downtime, Dialogue, Discovery, Exploration, Quest & Decision, Rest, Roleplay, Shopping & Trade, Transition, and Other.
+- Optional automatic Combat chapters with editable opening and closing narration; enabled by default for new configurations.
 - GM-only chapter-header editing and deletion; deleting a chapter preserves its narration entries as standalone cards.
 - GM-only editing and confirmed deletion of narration entries.
 - GM-only Markdown export and confirmed deletion of the current Tale from Module Settings.
@@ -32,7 +32,7 @@ In The Bard's Module Settings, **Export Current Tale** downloads the saved narra
 
 ### Automatic Combat Chapters
 
-Enable **Automatic Combat Chapters** in The Bard's Module Settings to create an editable Combat chapter and opening card when a new combat starts. Ending that combat normally adds an editable closing card and closes its chapter. The feature does not change combat mechanics or record rolls, damage, or outcomes.
+**Automatic Combat Chapters** is enabled by default for new configurations; existing saved preferences are preserved. When enabled in The Bard's Module Settings, it creates an editable Combat chapter and opening card when a new combat starts. Ending that combat normally adds an editable closing card and closes its chapter. The feature does not change combat mechanics or record rolls, damage, or outcomes.
 
 Only one automatic combat chapter can be managed at a time, and an existing active chapter is left untouched. If a combat is reset or deleted without a confirmed normal end, its chapter remains open for the GM to manage. If more than one GM is connected, automatic combat changes are paused to avoid conflicting writes. Use only one GM browser session while this feature is enabled. Enabling the setting does not retroactively create chapters for combats already in progress.
 

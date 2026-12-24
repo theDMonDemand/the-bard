@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1
+
+- Order chapter types with Combat, Travel, and Downtime first and Other last.
+- Make chapter-entry level-three headings smaller than the chapter heading.
+- Enable automatic Combat chapters by default for new configurations without changing saved preferences.
+
 ## 0.6.0
 
 - Add optional, disabled-by-default automatic Combat chapters with editable opening and closing narration.

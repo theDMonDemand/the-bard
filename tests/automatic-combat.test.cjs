@@ -6,9 +6,10 @@ const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../scripts/the-bard.js"), "utf8");
 
-async function setup({ savedEntries = [], enabled = false, savedCombats = [] } = {}) {
+async function setup({ savedEntries = [], enabled, savedCombats = [] } = {}) {
   const callbacks = new Map();
   const settings = new Map();
+  if (enabled !== undefined) settings.set("automaticCombatChapters", enabled);
   const config = new Map();
   const warnings = [];
   const users = [{ id: "gm", isGM: true, active: true }];
@@ -61,7 +62,7 @@ async function setup({ savedEntries = [], enabled = false, savedCombats = [] } =
     settings: {
       register(module, key, options) {
         config.set(key, options);
-        settings.set(key, options.default);
+        if (!settings.has(key)) settings.set(key, options.default);
       },
       get(module, key) { return settings.get(key); },
       async set(module, key, value) {
@@ -86,7 +87,6 @@ async function setup({ savedEntries = [], enabled = false, savedCombats = [] } =
   Hooks.call("init");
   settings.set("chronicleInitialized", true);
   settings.set("narrationEntries", savedEntries);
-  settings.set("automaticCombatChapters", enabled);
   for (const data of savedCombats) {
     const combat = new Combat(data.id);
     Object.assign(combat, data);
@@ -110,8 +110,8 @@ async function setup({ savedEntries = [], enabled = false, savedCombats = [] } =
   };
 }
 
-test("disabled by default and creates one chapter only after a genuine start", async () => {
-  const env = await setup();
+test("saved disabled setting remains off and creates one chapter only after a genuine start", async () => {
+  const env = await setup({ enabled: false });
   const disabled = new env.Combat("disabled");
   disabled.start();
   await env.flush();
@@ -133,6 +133,41 @@ test("disabled by default and creates one chapter only after a genuine start", a
   assert.equal(entries[1].id, entries[0].chapterId);
   assert.equal(entries[2].chapterId, entries[1].id);
   assert.match(entries[2].content, /And So, Steel Is Drawn/);
+});
+
+test("new configurations enable automatic combat while a saved off preference stays off", async () => {
+  const fresh = await setup();
+  assert.equal(fresh.settings.get("automaticCombatChapters"), true);
+  new fresh.Combat("new").start();
+  await fresh.flush();
+  assert.equal(fresh.entries().filter((entry) => entry.kind === "chapter").length, 1);
+
+  const existing = await setup({ enabled: false });
+  assert.equal(existing.settings.get("automaticCombatChapters"), false);
+  new existing.Combat("existing").start();
+  await existing.flush();
+  assert.equal(existing.entries().length, 0);
+});
+
+test("chapter type selectors put priorities first and Other last", async () => {
+  const env = await setup({ enabled: false });
+  const forms = [];
+  env.context.foundry.applications.api.DialogV2.input = async ({ content }) => {
+    forms.push(content);
+    return null;
+  };
+  await vm.runInContext("createChapter()", env.context);
+  const chapters = [{ kind: "chapter", id: "old", name: "Old", type: "Exploration", active: false }];
+  env.settings.set("narrationEntries", chapters);
+  await vm.runInContext(`editChapter("old", ${JSON.stringify(JSON.stringify(chapters))})`, env.context);
+  for (const form of forms) {
+    const choices = [...form.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(choices.slice(0, 3), ["Combat", "Travel", "Downtime"]);
+    assert.equal(choices.at(-1), "Other");
+    assert.equal(choices.length, 12);
+    assert.ok(choices.includes("Exploration"));
+  }
+  assert.equal(forms.length, 2);
 });
 
 test("overlapping combats do not affect the first and a confirmed end closes exactly once", async () => {

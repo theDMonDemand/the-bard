@@ -10,17 +10,17 @@ const COMBAT_OPENING = "### And So, Steel Is Drawn...\n\nOnce again, our intrepi
 const COMBAT_CLOSING = "### The Dust Settles\n\nThe clash has ended, and the Bard pauses to collect his thoughts. The finer details of this encounter shall be recorded once the witnesses have stopped arguing about what happened.";
 const CHAPTER_TYPES = [
   "Combat",
-  "Exploration",
   "Travel",
-  "Rest",
-  "Other",
+  "Downtime",
   "Dialogue",
   "Discovery",
-  "Roleplay",
-  "Downtime",
-  "Shopping & Trade",
+  "Exploration",
   "Quest & Decision",
-  "Transition"
+  "Rest",
+  "Roleplay",
+  "Shopping & Trade",
+  "Transition",
+  "Other"
 ];
 const STYLE_IDS = ["scroll", "illuminated", "journal", "royal", "grimoire", "ledger"];
 const activeTabs = new WeakMap();
@@ -64,7 +64,7 @@ Hooks.once("init", () => {
     scope: "world",
     config: true,
     type: Boolean,
-    default: false
+    default: true
   });
 
   game.settings.register(MODULE_ID, NARRATION_ENTRIES_SETTING, {
@@ -207,7 +207,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.6.0 loaded successfully.");
+  console.log("The Bard v0.6.1 loaded successfully.");
 });
 
 function getMessageAppearance() {

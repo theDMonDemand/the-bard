@@ -242,6 +242,10 @@
   margin-top: 0.75rem;
 }
 
+.the-bard-card .the-bard-chapter-entry .the-bard-narration-content h3 {
+  font-size: 0.875rem;
+}
+
 .the-bard-delete-menu {
   position: absolute;
   z-index: 1;
