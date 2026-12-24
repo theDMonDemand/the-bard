@@ -20,7 +20,7 @@ Developed for Foundry VTT v14 and the Shadowdark RPG system, The Bard separates 
 - GM-only Markdown export and confirmed deletion of the current Tale from Module Settings.
 - A setting to enable or disable the narration tab.
 
-The long-term goal is to transform combat events, exploration, dialogue, and character actions into a structured narrative that can be edited and eventually enhanced with AI-generated narration and voiceovers. The development version includes an experimental raw combat diagnostic; narrative interpretation, AI narration, and voiceovers are not implemented.
+The long-term goal is to transform combat events, exploration, dialogue, and character actions into a structured narrative that can be edited and eventually enhanced with AI-generated narration and voiceovers. The module includes an experimental raw combat diagnostic; narrative interpretation, AI narration, and voiceovers are not implemented.
 
 ### Managing the current Tale
 
@@ -44,9 +44,9 @@ Only one automatic combat chapter can be managed at a time, and an existing acti
 
 ### Experimental combat diagnostic
 
-This development-only recorder is separate from Bard Cards, Chapters, world settings, and Tale exports. It starts only when a GM explicitly calls it in the browser console, keeps at most 10,000 observations in that GM browser's memory, and loses them on reload. Each GM browser records independently; no events are synchronized or recovered after disconnect. Do not share a dump publicly: it can contain hidden names, UUIDs, rolls, targets, and other private information. Console output or a copied dump is no longer protected by the recorder.
+This experimental recorder is separate from Bard Cards, Chapters, world settings, and Tale exports. It starts only when a GM explicitly calls it in the browser console, keeps at most 10,000 observations in that GM browser's memory, and loses them on reload. Each GM browser records independently; no events are synchronized or recovered after disconnect. Do not share a dump publicly: it can contain hidden names, UUIDs, rolls, targets, and other private information. Console output or a copied dump is no longer protected by the recorder.
 
-On a private development installation, open F12 as GM and run:
+Open F12 as GM and run:
 
 ```js
 TheBardCombatRecorder.start()
@@ -69,7 +69,7 @@ The supplied Foundry 14.371 / Shadowdark 4.1.3 dump observed `combatStart`, `com
 
 Same-message IDs directly connect the damage-roll updates, including a two-update damage reroll. The observed main rerolls had new message IDs and reroll flags, but no demonstrated parent ID. Shadowdark 4.1.3's tagged source likewise creates a new message for a main reroll and updates the same message for damage rerolls; matching an earlier message by actor, item, or timing remains a hypothesis. One marked reroll updated an unrelated older message, demonstrating why proximity is insufficient. The dump showed new actor HP values after marked damage, but not old values; its marked healing produced no actor update. Movement generated both `updateToken` and `moveToken`; the latter contained origin, destination and method but no user ID in the probe. The add-combatant marker did not demonstrate a combatant hook; the generic combatant hooks are included for further verification, not claimed as observed.
 
-Before any release, test the development files privately on Forge:
+Test the experimental recorder privately on Forge:
 
 1. As GM, start before combat creation; add/remove combatants, roll initiative, start, advance, go backwards, reset, and end/delete. Check ordering, identity, grouping and missing boundaries; repeat with two combats and while joining an existing one.
 2. With marked steps, test attacks, checks, saves, spell casts, healing, main and damage rerolls, separate repeated attacks, and damage application including capped healing and manual HP edits. Compare rolls, message IDs, target UUIDs and actual sheet values; do not infer links from timing. Test a player-originated roll and HP change while the GM records.

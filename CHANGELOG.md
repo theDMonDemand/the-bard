@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Add an experimental, opt-in GM-only combat diagnostic recorder with ordered, in-memory hook observations and turn grouping.
+- Keep raw observations separate from Bard Cards and Tale exports; document uncertainties, console commands, and Forge testing.
+
 ## 0.6.3
 
 - Clarify Bard Card, Chapter, Bard's Tale, and future Chronicle terminology.
