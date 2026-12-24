@@ -13,7 +13,8 @@
     "verified": "14"
   },
   "esmodules": [
-    "scripts/the-bard.js"
+    "scripts/the-bard.js",
+    "scripts/combat-recorder.js"
   ],
   "styles": [
     "styles/the-bard.css"
