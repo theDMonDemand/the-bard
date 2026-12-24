@@ -430,3 +430,89 @@ test("an empty automatic Chapter counts zero Bard Cards and cancellation preserv
   assert.match(html, /contains 0 Bard Cards/);
   assert.deepEqual(env.entries(), entries);
 });
+
+function createTestDocument() {
+  class Element {
+    constructor(tagName) {
+      this.tagName = tagName.toUpperCase();
+      this.nodeType = 1;
+      this.childNodes = [];
+      this.classList = { add() {} };
+    }
+    get children() { return this.childNodes.filter((node) => node.nodeType === 1); }
+    get textContent() { return this.childNodes.map((node) => node.textContent).join(""); }
+    set textContent(value) { this.childNodes = [{ nodeType: 3, textContent: value }]; }
+    append(...nodes) { this.childNodes.push(...nodes); }
+    replaceChildren(...nodes) { this.childNodes = nodes; }
+    addEventListener() {}
+  }
+  const panel = new Element("section");
+  return {
+    panel,
+    createElement: (tag) => new Element(tag),
+    createTextNode: (text) => ({ nodeType: 3, textContent: text }),
+    querySelectorAll: (selector) => selector === ".the-bard-tale-panel" ? [panel] : []
+  };
+}
+
+test("export preserves saved order, formatting, legacy headings, and combat metadata privacy", async () => {
+  const entries = [
+    { kind: "combat-tracking", combatId: "private-combat-id", chapterId: "c", status: "finished" },
+    { kind: "chapter", id: "c", name: "Chapter One", type: "Combat", active: false },
+    { id: "intro", chapterId: "c", content: "### Old Intro\n\n**Bold** and *italic*." },
+    { id: "outside", content: "# Standalone\n\nFirst paragraph.\n\nSecond paragraph." },
+    { id: "outro", chapterId: "c", content: "**New Outro**\n\nThe end." }
+  ];
+  const env = await setup({ enabled: false, savedEntries: entries });
+  env.context.document = createTestDocument();
+  let download;
+  env.context.foundry.utils.saveDataToFile = (...args) => { download = args; };
+  await vm.runInContext("exportCurrentTale()", env.context);
+  assert.ok(download);
+  const [markdown, mime, filename] = download;
+  assert.match(markdown, /^# The Bard's Tale\n\n---\n\nExported: /);
+  assert.match(markdown, /## Chapter One\n\n\*Combat\*/);
+  assert.match(markdown, /### Old Intro\n\n\*\*Bold\*\* and \*italic\*\./);
+  assert.match(markdown, /## Standalone\n\nFirst paragraph\.\n\nSecond paragraph\./);
+  assert.match(markdown, /\*\*New Outro\*\*\n\nThe end\./);
+  assert.ok(markdown.indexOf("Chapter One") < markdown.indexOf("Old Intro"));
+  assert.ok(markdown.indexOf("Old Intro") < markdown.indexOf("Standalone"));
+  assert.ok(markdown.indexOf("Standalone") < markdown.indexOf("New Outro"));
+  assert.doesNotMatch(markdown, /private-combat-id/);
+  assert.equal(mime, "text/markdown;charset=utf-8");
+  assert.match(filename, /^the-bards-tale-\d{4}-\d{2}-\d{2}\.md$/);
+  assert.deepEqual(env.entries(), entries);
+});
+
+test("display groups interleaved Cards under their Chapter without changing saved order", async () => {
+  const entries = [
+    { kind: "chapter", id: "c", name: "Chapter", type: "Combat", active: false },
+    { chapterId: "c", content: "First Card" },
+    { content: "Standalone Card" },
+    { chapterId: "c", content: "Later Card" }
+  ];
+  const env = await setup({ enabled: false, savedEntries: entries });
+  const document = createTestDocument();
+  env.context.document = document;
+  vm.runInContext("renderNarrationEntries(game.settings.get('the-bard', 'narrationEntries'))", env.context);
+  assert.equal(document.panel.children.length, 2);
+  assert.match(document.panel.children[0].textContent, /ChapterCombatFirst CardLater Card/);
+  assert.equal(document.panel.children[1].textContent, "Standalone Card");
+  assert.deepEqual(env.entries(), entries);
+});
+
+test("new automatic Combat Cards use bold titles while legacy Card headings remain intact", async () => {
+  const env = await setup();
+  const combat = new env.Combat("format");
+  combat.start();
+  await env.flush();
+  await combat.endCombat();
+  await env.flush();
+  const cards = env.entries().filter((entry) => entry.content);
+  assert.match(cards[0].content, /^\*\*And So, Steel Is Drawn\.\.\.\*\*\n\n/);
+  assert.match(cards[1].content, /^\*\*The Dust Settles\*\*\n\n/);
+  env.context.document = createTestDocument();
+  const legacy = vm.runInContext('createMarkdownContent("### Old Intro\\n\\nBody")', env.context);
+  assert.equal(legacy.children[0].tagName, "H3");
+  assert.equal(legacy.children[0].textContent, "Old Intro");
+});

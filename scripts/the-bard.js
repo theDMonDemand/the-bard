@@ -6,8 +6,8 @@ const CHRONICLE_INITIALIZED_SETTING = "chronicleInitialized";
 const AUTO_COMBAT_SETTING = "automaticCombatChapters";
 const COMBAT_TRACKING_KIND = "combat-tracking";
 const OPENING_ENTRY_ID = "the-bard-opening-chronicle";
-const COMBAT_OPENING = "### And So, Steel Is Drawn...\n\nOnce again, our intrepid adventurers face the uncertain whims of battle. Whether courage, cunning, or spectacular foolishness shall prevail remains to be seen. The Bard sharpens his quill.";
-const COMBAT_CLOSING = "### The Dust Settles\n\nThe clash has ended, and the Bard pauses to collect his thoughts. The finer details of this encounter shall be recorded once the witnesses have stopped arguing about what happened.";
+const COMBAT_OPENING = "**And So, Steel Is Drawn...**\n\nOnce again, our intrepid adventurers face the uncertain whims of battle. Whether courage, cunning, or spectacular foolishness shall prevail remains to be seen. The Bard sharpens his quill.";
+const COMBAT_CLOSING = "**The Dust Settles**\n\nThe clash has ended, and the Bard pauses to collect his thoughts. The finer details of this encounter shall be recorded once the witnesses have stopped arguing about what happened.";
 const CHAPTER_TYPES = [
   "Combat",
   "Travel",
@@ -41,8 +41,8 @@ Hooks.once("init", () => {
   });
 
   game.settings.register(MODULE_ID, MESSAGE_APPEARANCE_SETTING, {
-    name: "Message Appearance",
-    hint: "Choose the visual style used for Bard's Tale messages.",
+    name: "Bard Card Appearance",
+    hint: "Choose the visual style used for Bard Cards in Bard's Tale.",
     scope: "world",
     config: true,
     type: String,
@@ -60,7 +60,7 @@ Hooks.once("init", () => {
 
   game.settings.register(MODULE_ID, AUTO_COMBAT_SETTING, {
     name: "Automatic Combat Chapters",
-    hint: "Create a chapter and opening and closing narration for a combat. Only one automatic combat chapter can be managed at a time.",
+    hint: "Create a Chapter and opening and closing Bard Cards for a combat. Only one automatic Combat Chapter can be managed at a time.",
     scope: "world",
     config: true,
     type: Boolean,
@@ -111,7 +111,7 @@ Hooks.once("init", () => {
 
     const preview = document.createElement("section");
     preview.classList.add("the-bard-appearance-preview");
-    preview.setAttribute("aria-label", "Message appearance preview");
+    preview.setAttribute("aria-label", "Bard Card appearance preview");
     preview.append(createNarrationCard("### A Bard's Tale\n\nAnd so the **adventure** begins..."));
     group.after(preview);
 
@@ -207,7 +207,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.6.2 loaded successfully.");
+  console.log("The Bard v0.6.3 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -667,8 +667,8 @@ function initializeChronicle() {
       await game.settings.set(MODULE_ID, CHRONICLE_INITIALIZED_SETTING, true);
     })
     .catch((error) => {
-      console.error("The Bard | Failed to initialize the Chronicle.", error);
-      ui.notifications.error("The Bard could not initialize the Chronicle. See the console for details.");
+      console.error("The Bard | Failed to initialize Bard's Tale.", error);
+      ui.notifications.error("The Bard could not initialize Bard's Tale. See the console for details.");
     });
 }
 
@@ -882,7 +882,7 @@ function showDeleteMenu(card, index, snapshot) {
     if (confirmed !== true || !game.user.isGM) return;
     queueNarrationChange((entries) => {
       if (JSON.stringify(entries) !== snapshot) {
-        ui.notifications.warn("Bard's Tale changed. Please select the entry again before deleting it.");
+        ui.notifications.warn("Bard's Tale changed. Please select the Bard Card again before deleting it.");
         return null;
       }
       return entries.filter((_, entryIndex) => entryIndex !== index);
@@ -896,13 +896,13 @@ async function editNarration(index, snapshot) {
   try {
     const entries = getNarrationEntries();
     if (JSON.stringify(entries) !== snapshot || typeof entries[index]?.content !== "string") {
-      ui.notifications.warn("Bard's Tale changed. Please select the entry again before editing it.");
+      ui.notifications.warn("Bard's Tale changed. Please select the Bard Card again before editing it.");
       return;
     }
     const value = entries[index].content.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const result = await foundry.applications.api.DialogV2.input({
       window: { title: "Edit Bard Card" },
-      content: `<label>Narration <textarea name="content" rows="10" required>${value}</textarea></label>`,
+      content: `<label>Bard Card content <textarea name="content" rows="10" required>${value}</textarea></label>`,
       ok: { label: "Save" },
       rejectClose: false,
       modal: true
@@ -910,20 +910,20 @@ async function editNarration(index, snapshot) {
     if (!result || !game.user.isGM) return;
     const content = typeof result.content === "string" ? result.content.trim() : "";
     if (!content) {
-      ui.notifications.warn("Narration cannot be empty.");
+      ui.notifications.warn("Bard Card content cannot be empty.");
       return;
     }
     queueNarrationChange((current) => {
       if (!game.user.isGM) return null;
       if (JSON.stringify(current) !== snapshot) {
-        ui.notifications.warn("Bard's Tale changed. Please select the entry again before editing it.");
+        ui.notifications.warn("Bard's Tale changed. Please select the Bard Card again before editing it.");
         return null;
       }
       return current.map((entry, entryIndex) => entryIndex === index ? { ...entry, content } : entry);
     });
   } catch (error) {
-    console.error("The Bard | Could not edit narration.", error);
-    ui.notifications.error("The Bard could not edit narration. See the console for details.");
+    console.error("The Bard | Could not edit the Bard Card.", error);
+    ui.notifications.error("The Bard could not edit the Bard Card. See the console for details.");
   }
 }
 

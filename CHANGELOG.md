@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.3
+
+- Clarify Bard Card, Chapter, Bard's Tale, and future Chronicle terminology.
+- Give new automatic Combat Intro and Outro Bard Cards bold titles instead of Markdown headings, and present existing Chapter Card headings beneath Chapter titles without changing saved content.
+- Document existing display and export ordering behavior and add ordering and Markdown export regression tests.
+
 ## 0.6.2
 
 - Make Chapter titles larger than Bard Card headings and nest Chapter Bard Card headings beneath Chapter titles in Markdown exports.
