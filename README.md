@@ -15,7 +15,7 @@ Developed for Foundry VTT v14 and the Shadowdark RPG system, The Bard separates 
 - A persistent opening entry when a new Chronicle is initialized.
 - GM-managed chapters with editable titles and twelve types: Combat, Travel, Downtime, Dialogue, Discovery, Exploration, Quest & Decision, Rest, Roleplay, Shopping & Trade, Transition, and Other.
 - Optional automatic Combat chapters with editable opening and closing narration; enabled by default for new configurations.
-- GM-only chapter-header editing and deletion; deleting a chapter preserves its narration entries as standalone cards.
+- GM-only Chapter editing and confirmed deletion, with a choice to keep its Bard Cards or permanently delete them after an additional confirmation.
 - GM-only editing and confirmed deletion of narration entries.
 - GM-only Markdown export and confirmed deletion of the current Tale from Module Settings.
 - A setting to enable or disable the narration tab.
@@ -24,11 +24,15 @@ The long-term goal is to capture combat events, exploration, dialogue, and chara
 
 ### Managing the current Tale
 
-Right-click **Bard's Tale** as GM to start or end a chapter, export, or delete the current Tale. End the active chapter before starting another. Right-click a chapter header to edit or delete it; deleting a chapter keeps its narration cards as standalone entries in their original order. Narration posted outside a chapter remains a standalone card. Right-click a narration entry to edit or delete it.
+**Bard's Tale** is the current session's narrative record, containing Chapters and standalone Bard Cards. A **Bard Card** is one manually or automatically created narrative entry; a **Chapter** groups Bard Cards.
+
+Right-click **Bard's Tale** as GM to start or end a Chapter, export, or delete the current Tale. Ending a Chapter requires confirmation. End the active Chapter before starting another. Right-click a Chapter title to edit or delete it. Deletion defaults to keeping its Bard Cards as standalone entries in their original order; choosing to delete them requires an additional confirmation. Right-click a Bard Card to edit or delete it.
 
 When Bard's Tale is selected, input beginning with `/` is passed to Foundry's normal chat-command processor instead of being saved as narration. This preserves commands such as `/r 1d20` and `/roll 2d6` without changing the selected tab.
 
 In The Bard's Module Settings, **Export Current Tale** downloads the saved narration as Markdown in chronological order, with an export date. **Delete Current Tale** permanently clears the world's Bard entries only after confirmation; it does not delete normal chat or create a replacement Tale.
+
+Markdown exports use a level-one heading for Bard's Tale and level-two headings for Chapters. Bard Card headings are nested beneath the Tale, or beneath their Chapter when grouped, while preserving their relative hierarchy.
 
 ### Automatic Combat Chapters
 

@@ -207,7 +207,7 @@ Hooks.once("init", () => {
     selectTab(activeTabs.get(app) ?? "chat");
   });
 
-  console.log("The Bard v0.6.1 loaded successfully.");
+  console.log("The Bard v0.6.2 loaded successfully.");
 });
 
 function getMessageAppearance() {
@@ -434,17 +434,36 @@ async function createChapter() {
   }
 }
 
-function endChapter() {
+async function endChapter() {
   if (!game.user.isGM) return;
-  queueNarrationChange((entries) => {
+  try {
+    await narrationSaveQueue;
     if (!game.user.isGM) return null;
-    const chapter = getActiveChapter(entries);
+    const chapter = getActiveChapter(getNarrationEntries());
     if (!chapter) {
-      ui.notifications.warn("There is no active chapter.");
-      return null;
+      ui.notifications.warn("There is no active Chapter.");
+      return;
     }
-    return closeChapter(entries, chapter, "manual");
-  });
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: "End Chapter?" },
+      content: `<p>End the Chapter "${escapeHtmlAttribute(chapter.name)}"? Its Bard Cards will be kept.</p>`,
+      rejectClose: false,
+      modal: true
+    });
+    if (confirmed !== true || !game.user.isGM) return;
+    queueNarrationChange((entries) => {
+      if (!game.user.isGM) return null;
+      const active = getActiveChapter(entries);
+      if (!active || active.id !== chapter.id) {
+        ui.notifications.warn("The active Chapter changed. Please select it again before ending it.");
+        return null;
+      }
+      return closeChapter(entries, active, "manual");
+    });
+  } catch (error) {
+    console.error("The Bard | Could not end the Chapter.", error);
+    ui.notifications.error("The Bard could not end the Chapter. See the console for details.");
+  }
 }
 
 function closeChapter(entries, chapter, status) {
@@ -544,18 +563,37 @@ async function deleteChapter(chapterId, snapshot) {
       return;
     }
 
-    const entryCount = entries.filter((entry) => entry?.chapterId === chapterId).length;
-    const content = entryCount
-      ? `<p>Delete the chapter header "${escapeHtmlAttribute(chapter.name)}"?</p>
-        <p>Its ${entryCount} narration ${entryCount === 1 ? "card will" : "cards will"} be kept as standalone entries in their current order. No narration content will be deleted.</p>`
-      : `<p>Delete the empty chapter "${escapeHtmlAttribute(chapter.name)}"? No narration cards are attached.</p>`;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const entryCount = entries.filter((entry) =>
+      entry?.kind !== "chapter" && entry?.kind !== COMBAT_TRACKING_KIND &&
+      entry?.chapterId === chapterId && typeof entry.content === "string"
+    ).length;
+    const result = await foundry.applications.api.DialogV2.input({
       window: { title: "Delete Chapter?" },
-      content,
+      content: `<p>Delete the Chapter "${escapeHtmlAttribute(chapter.name)}"? It contains ${entryCount} ${entryCount === 1 ? "Bard Card" : "Bard Cards"}.</p>
+        <label>What should happen to its Bard Cards?
+          <select name="cards">
+            <option value="keep" selected>Keep Bard Cards as standalone entries</option>
+            <option value="delete">Delete Chapter and all its Bard Cards</option>
+          </select>
+        </label>`,
+      ok: { label: "Continue" },
       rejectClose: false,
       modal: true
     });
-    if (confirmed !== true || !game.user.isGM) return;
+    if (!result || !game.user.isGM) return;
+    if (result.cards !== "keep" && result.cards !== "delete") {
+      ui.notifications.warn("Choose what should happen to the Chapter's Bard Cards.");
+      return;
+    }
+    if (result.cards === "delete") {
+      const confirmed = await foundry.applications.api.DialogV2.confirm({
+        window: { title: "Permanently Delete Bard Cards?" },
+        content: `<p>Permanently delete the Chapter "${escapeHtmlAttribute(chapter.name)}" and all ${entryCount} of its Bard Cards? This cannot be undone.</p>`,
+        rejectClose: false,
+        modal: true
+      });
+      if (confirmed !== true || !game.user.isGM) return;
+    }
 
     queueNarrationChange((current) => {
       if (!game.user.isGM) return null;
@@ -564,12 +602,18 @@ async function deleteChapter(chapterId, snapshot) {
         return null;
       }
       return current
-        .filter((entry) => !(entry?.kind === "chapter" && entry.id === chapterId))
+        .filter((entry) => {
+          if (entry?.kind === "chapter" && entry.id === chapterId) return false;
+          return !(result.cards === "delete" && entry?.kind !== COMBAT_TRACKING_KIND &&
+            entry?.kind !== "chapter" && entry?.chapterId === chapterId && typeof entry.content === "string");
+        })
         .map((entry) => {
-          if (entry?.kind === COMBAT_TRACKING_KIND && entry.chapterId === chapterId && entry.status === "active") {
-            return { ...entry, status: "deleted" };
+          if (entry?.kind === COMBAT_TRACKING_KIND) {
+            return entry.chapterId === chapterId && entry.status === "active"
+              ? { ...entry, status: "deleted" }
+              : entry;
           }
-          if (entry?.chapterId !== chapterId) return entry;
+          if (entry?.kind === "chapter" || entry?.chapterId !== chapterId || typeof entry.content !== "string") return entry;
           const standaloneEntry = { ...entry };
           delete standaloneEntry.chapterId;
           return standaloneEntry;
@@ -663,9 +707,10 @@ async function exportCurrentTale() {
       minute: "2-digit",
       timeZoneName: "short"
     }).format(now);
+    const chapterIds = new Set(entries.filter((entry) => entry.kind === "chapter").map((entry) => entry.id));
     const sections = entries.map((entry) => entry.kind === "chapter"
       ? `## ${escapeMarkdown(entry.name)}\n\n*${entry.type}*`
-      : narrationToMarkdown(entry.content));
+      : narrationToMarkdown(entry.content, chapterIds.has(entry.chapterId)));
     const markdown = [`# The Bard's Tale`, `Exported: ${exportDate}`, ...sections].join("\n\n---\n\n") + "\n";
     foundry.utils.saveDataToFile(markdown, "text/markdown;charset=utf-8", `the-bards-tale-${date.slice(0, 10)}.md`);
   } catch (error) {
@@ -674,12 +719,15 @@ async function exportCurrentTale() {
   }
 }
 
-function narrationToMarkdown(content) {
+function narrationToMarkdown(content, inChapter = false) {
   const formatted = createMarkdownContent(content);
+  const headingLevels = Array.from(formatted.children, (element) => /^H([1-3])$/.exec(element.tagName))
+    .filter(Boolean).map((match) => Number(match[1]));
+  const headingOffset = headingLevels.length ? Math.max(0, (inChapter ? 3 : 2) - Math.min(...headingLevels)) : 0;
   return Array.from(formatted.children, (element) => {
     const text = Array.from(element.childNodes, inlineToMarkdown).join("");
     const heading = /^H([1-3])$/.exec(element.tagName);
-    return heading ? `${"#".repeat(Number(heading[1]))} ${text}` : text;
+    return heading ? `${"#".repeat(Number(heading[1]) + headingOffset)} ${text}` : text;
   }).join("\n\n");
 }
 
@@ -745,7 +793,8 @@ function renderNarrationEntries(entries) {
       if (entry?.kind === "chapter") {
         const card = document.createElement("article");
         card.classList.add("the-bard-card", "the-bard-chapter");
-        const heading = document.createElement("h3");
+        const heading = document.createElement("h2");
+        heading.classList.add("the-bard-chapter-title");
         heading.textContent = entry.name;
         const type = document.createElement("div");
         type.classList.add("the-bard-chapter-type");
@@ -820,8 +869,8 @@ function showDeleteMenu(card, index, snapshot) {
     let confirmed;
     try {
       confirmed = await foundry.applications.api.DialogV2.confirm({
-        window: { title: "Delete Bard's Tale entry?" },
-        content: "<p>Permanently delete this Bard's Tale entry?</p>",
+        window: { title: "Delete Bard Card?" },
+        content: "<p>Permanently delete this Bard Card?</p>",
         rejectClose: false,
         modal: true
       });
@@ -852,7 +901,7 @@ async function editNarration(index, snapshot) {
     }
     const value = entries[index].content.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const result = await foundry.applications.api.DialogV2.input({
-      window: { title: "Edit Bard's Tale entry" },
+      window: { title: "Edit Bard Card" },
       content: `<label>Narration <textarea name="content" rows="10" required>${value}</textarea></label>`,
       ok: { label: "Save" },
       rejectClose: false,

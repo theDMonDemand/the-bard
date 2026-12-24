@@ -78,7 +78,7 @@ async function setup({ savedEntries = [], enabled, savedCombats = [] } = {}) {
     ui: { notifications: { warn: (message) => warnings.push(message), error: (message) => warnings.push(message) } },
     foundry: {
       documents: { Combat },
-      applications: { api: { DialogV2: { confirm: async () => true } } },
+      applications: { api: { DialogV2: { confirm: async () => true, input: async () => ({ cards: "keep" }) } } },
       utils: { randomID: () => `id-${++nextId}` }
     },
     console
@@ -222,7 +222,7 @@ test("manual closure and deletion prevent recreating automatic narration", async
   const combat = new env.Combat("manual");
   combat.start();
   await env.flush();
-  vm.runInContext("endChapter()", env.context);
+  await vm.runInContext("endChapter()", env.context);
   await env.flush();
   combat.start();
   await combat.endCombat();
@@ -268,7 +268,7 @@ test("manual chapter and unconfirmed deletion never produce an automatic closing
   assert.equal(env.entries()[0].active, true);
   assert.equal(env.entries().find((entry) => entry.combatId === "blocked").status, "skipped");
   assert.equal(env.entries().filter((entry) => entry.content).length, 0);
-  vm.runInContext("endChapter()", env.context);
+  await vm.runInContext("endChapter()", env.context);
   await env.flush();
   const next = new env.Combat("deleted-directly");
   next.start();
@@ -321,4 +321,112 @@ test("reconnect preserves a tracked combat and warns instead of inventing a miss
   assert.equal(missing.entries().find((entry) => entry.kind === "chapter").active, true);
   assert.equal(missing.entries().filter((entry) => entry.content).length, 1);
   assert.ok(missing.warnings.some((warning) => warning.includes("while disconnected")));
+});
+
+test("manual End Chapter requires confirmation and leaves a cancelled chapter active", async () => {
+  const entries = [{ kind: "chapter", id: "c", name: "Chapter", type: "Combat", active: true }];
+  const env = await setup({ enabled: false, savedEntries: entries });
+  let confirmed = false;
+  env.context.foundry.applications.api.DialogV2.confirm = async () => confirmed;
+  await vm.runInContext("endChapter()", env.context);
+  await env.flush();
+  assert.equal(env.entries()[0].active, true);
+  confirmed = true;
+  await vm.runInContext("endChapter()", env.context);
+  await env.flush();
+  assert.equal(env.entries()[0].active, false);
+});
+
+test("manual End Chapter cannot close a different chapter while confirmation is open", async () => {
+  const entries = [{ kind: "chapter", id: "c", name: "Original", type: "Combat", active: true }];
+  const env = await setup({ enabled: false, savedEntries: entries });
+  env.context.foundry.applications.api.DialogV2.confirm = async () => {
+    env.settings.set("narrationEntries", [{ kind: "chapter", id: "d", name: "New", type: "Rest", active: true }]);
+    return true;
+  };
+  await vm.runInContext("endChapter()", env.context);
+  await env.flush();
+  assert.equal(env.entries()[0].active, true);
+  assert.ok(env.warnings.some((warning) => warning.includes("changed")));
+});
+
+test("chapter deletion counts only Bard Cards and defaults to keeping them", async () => {
+  const entries = [
+    { kind: "combat-tracking", combatId: "combat", chapterId: "c", status: "active" },
+    { kind: "chapter", id: "c", name: "Chapter", type: "Combat", active: true },
+    { id: "one", chapterId: "c", content: "Opening" },
+    { id: "two", chapterId: "c", content: "Closing" },
+    { id: "outside", content: "Outside" }
+  ];
+  const env = await setup({ enabled: false, savedEntries: entries });
+  let html;
+  env.context.foundry.applications.api.DialogV2.input = async ({ content }) => {
+    html = content;
+    return { cards: "keep" };
+  };
+  await vm.runInContext(`deleteChapter("c", ${JSON.stringify(JSON.stringify(entries))})`, env.context);
+  await env.flush();
+  assert.match(html, /contains 2 Bard Cards/);
+  assert.match(html, /value="keep" selected/);
+  assert.deepEqual(env.entries(), [
+    { kind: "combat-tracking", combatId: "combat", chapterId: "c", status: "deleted" },
+    { id: "one", content: "Opening" },
+    { id: "two", content: "Closing" },
+    { id: "outside", content: "Outside" }
+  ]);
+});
+
+test("deleting Chapter and Bard Cards requires a second confirmation and preserves unrelated data", async () => {
+  const entries = [
+    { kind: "combat-tracking", combatId: "combat", chapterId: "c", status: "active" },
+    { kind: "chapter", id: "c", name: "Chapter", type: "Combat", active: true },
+    { id: "one", chapterId: "c", content: "Opening" },
+    { id: "two", chapterId: "c", content: "Closing" },
+    { id: "outside", content: "Outside" }
+  ];
+  const env = await setup({ enabled: false, savedEntries: entries });
+  let confirm = false;
+  env.context.foundry.applications.api.DialogV2.input = async () => ({ cards: "delete" });
+  env.context.foundry.applications.api.DialogV2.confirm = async () => confirm;
+  const execute = () => vm.runInContext(`deleteChapter("c", ${JSON.stringify(JSON.stringify(entries))})`, env.context);
+  await execute();
+  await env.flush();
+  assert.deepEqual(env.entries(), entries);
+  confirm = true;
+  await execute();
+  await env.flush();
+  assert.deepEqual(env.entries(), [
+    { kind: "combat-tracking", combatId: "combat", chapterId: "c", status: "deleted" },
+    { id: "outside", content: "Outside" }
+  ]);
+});
+
+test("stale chapter deletion is rejected after a confirmation", async () => {
+  const entries = [{ kind: "chapter", id: "c", name: "Chapter", type: "Rest", active: false }];
+  const env = await setup({ enabled: false, savedEntries: entries });
+  env.context.foundry.applications.api.DialogV2.input = async () => {
+    env.settings.set("narrationEntries", [...entries, { chapterId: "c", content: "New" }]);
+    return { cards: "delete" };
+  };
+  await vm.runInContext(`deleteChapter("c", ${JSON.stringify(JSON.stringify(entries))})`, env.context);
+  await env.flush();
+  assert.equal(env.entries().length, 2);
+  assert.ok(env.warnings.some((warning) => warning.includes("changed")));
+});
+
+test("an empty automatic Chapter counts zero Bard Cards and cancellation preserves it", async () => {
+  const entries = [
+    { kind: "combat-tracking", combatId: "combat", chapterId: "c", status: "active" },
+    { kind: "chapter", id: "c", name: "Empty", type: "Combat", active: true }
+  ];
+  const env = await setup({ enabled: false, savedEntries: entries });
+  let html;
+  env.context.foundry.applications.api.DialogV2.input = async ({ content }) => {
+    html = content;
+    return null;
+  };
+  await vm.runInContext(`deleteChapter("c", ${JSON.stringify(JSON.stringify(entries))})`, env.context);
+  await env.flush();
+  assert.match(html, /contains 0 Bard Cards/);
+  assert.deepEqual(env.entries(), entries);
 });

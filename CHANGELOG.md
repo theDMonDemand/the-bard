@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2
+
+- Make Chapter titles larger than Bard Card headings and nest Chapter Bard Card headings beneath Chapter titles in Markdown exports.
+- Offer a choice to keep or permanently delete a Chapter's Bard Cards, with an extra confirmation before deleting them, and count only actual Bard Cards.
+- Ask for confirmation before manually ending a Chapter.
+
 ## 0.6.1
 
 - Order chapter types with Combat, Travel, and Downtime first and Other last.

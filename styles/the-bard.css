@@ -237,13 +237,17 @@
   font-style: italic;
 }
 
+.the-bard-card .the-bard-chapter-title {
+  font-size: 1.25rem;
+}
+
 .the-bard-chapter-entry {
   position: relative;
   margin-top: 0.75rem;
 }
 
-.the-bard-card .the-bard-chapter-entry .the-bard-narration-content h3 {
-  font-size: 0.875rem;
+.the-bard-card .the-bard-chapter-entry .the-bard-narration-content :is(h1, h2, h3) {
+  font-size: 1rem;
 }
 
 .the-bard-delete-menu {
