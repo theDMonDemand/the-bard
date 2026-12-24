@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2
+
+- Add Dialogue, Discovery, Roleplay, Downtime, Shopping & Trade, Quest & Decision, and Transition chapter types.
+- Add GM-only chapter-header editing and confirmed deletion that preserves attached narration as standalone entries.
+- Pass slash-prefixed chat input through Foundry's normal command processing while Bard's Tale is selected.
+
 ## 0.5.1
 
 - Restore pointer interaction with the Bard's Tale tab context menu.

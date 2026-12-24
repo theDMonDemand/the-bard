@@ -13,7 +13,8 @@ Developed for Foundry VTT v14 and the Shadowdark RPG system, The Bard separates 
 - Safe formatting for bold, italic, headings, and paragraphs.
 - Six selectable message-card appearances, with a live settings preview.
 - A persistent opening entry when a new Chronicle is initialized.
-- GM-managed chapters with a title and type, containing separately saved narration entries.
+- GM-managed chapters with editable titles and twelve types: Combat, Exploration, Travel, Rest, Other, Dialogue, Discovery, Roleplay, Downtime, Shopping & Trade, Quest & Decision, and Transition.
+- GM-only chapter-header editing and deletion; deleting a chapter preserves its narration entries as standalone cards.
 - GM-only editing and confirmed deletion of narration entries.
 - GM-only Markdown export and confirmed deletion of the current Tale from Module Settings.
 - A setting to enable or disable the narration tab.
@@ -22,7 +23,9 @@ The long-term goal is to capture combat, exploration, dialogue, and character ac
 
 ### Managing the current Tale
 
-Right-click **Bard's Tale** as GM to start or end a chapter, export, or delete the current Tale. End the active chapter before starting another. Narration posted outside a chapter remains a standalone card. Right-click a narration entry to edit or delete it.
+Right-click **Bard's Tale** as GM to start or end a chapter, export, or delete the current Tale. End the active chapter before starting another. Right-click a chapter header to edit or delete it; deleting a chapter keeps its narration cards as standalone entries in their original order. Narration posted outside a chapter remains a standalone card. Right-click a narration entry to edit or delete it.
+
+When Bard's Tale is selected, input beginning with `/` is passed to Foundry's normal chat-command processor instead of being saved as narration. This preserves commands such as `/r 1d20` and `/roll 2d6` without changing the selected tab.
 
 In The Bard's Module Settings, **Export Current Tale** downloads the saved narration as Markdown in chronological order, with an export date. **Delete Current Tale** permanently clears the world's Bard entries only after confirmation; it does not delete normal chat or create a replacement Tale.
 
